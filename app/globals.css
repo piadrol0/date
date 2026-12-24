@@ -154,6 +154,20 @@
   letter-spacing: 0;
 }
 
+/* The orb's slow drift. It eases to a stop at both ends, so it never jerks or jumps. */
+@theme {
+  --animate-float: float 4s ease-in-out infinite alternate;
+
+  @keyframes float {
+    from {
+      transform: translateY(4%) scale(0.985);
+    }
+    to {
+      transform: translateY(-4%) scale(1.015);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

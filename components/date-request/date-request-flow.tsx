@@ -6,7 +6,6 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react"
 
 import { Button } from "@/components/ui/button"
 import { SilkBackdrop } from "@/components/SilkBackdrop"
-import ClickSpark from "@/components/react-bits/ClickSpark"
 import SignalOrb, { type SignalOrbProps } from "@/components/react-bits/SignalOrb"
 import { cn } from "@/lib/utils"
 import { InvitationStep } from "./invitation-step"
@@ -73,15 +72,7 @@ export function DateRequestFlow() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ClickSpark
-        sparkColor={["#ffe2b0", "#ffa877", "#8fe6dc"]}
-        shape="star"
-        sparkCount={10}
-        sparkRadius={46}
-        sparkSize={12}
-        glow={0.6}
-      >
-        <main className="flex min-h-dvh items-center justify-center overflow-x-clip px-3 py-4 sm:p-8">
+        <main className="relative isolate flex min-h-dvh items-center justify-center overflow-x-clip px-3 py-4 sm:p-8">
           <SilkBackdrop />
           <div
             className={cn(
@@ -140,10 +131,10 @@ export function DateRequestFlow() {
                 color="#ff6a35"
                 highlight="#ffe0a0"
                 intensity={1.25}
-                speed={0.4}
+                speed={0.7}
                 sensitivity={0.15}
                 followPointer={false}
-                className="w-full!"
+                className="w-full! motion-safe:animate-float"
               />
             </div>
 
@@ -228,7 +219,6 @@ export function DateRequestFlow() {
           </AnimatePresence>
           </div>
         </main>
-      </ClickSpark>
     </MotionConfig>
   )
 }

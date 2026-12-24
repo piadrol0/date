@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import emailjs from "@emailjs/browser"
 import Magnet from "@/components/react-bits/Magnet"
-import SplitText from "@/components/react-bits/SplitText"
 import StarBorder from "@/components/react-bits/StarBorder"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -109,7 +108,6 @@ export function InvitationStep({ onAccept, onReject,
     sendEmail(payload)
   }
   const personName = guestName ?? "Unknown"
-  const isPersianName = /\p{Script=Arabic}/u.test(guestName ?? "")
   const hasSentRef = useRef(false)
 
   useEffect(() => {
@@ -231,44 +229,24 @@ export function InvitationStep({ onAccept, onReject,
 
   return (
     <div dir="ltr" className="text-center">
-      {/* Room for the whole question, so the buttons stay put when the words change. */}
+      {/* The name and the words are one sentence. The room is fixed, so the buttons
+          stay put when the words change. */}
       <h1
         ref={headingRef}
         aria-live="polite"
+        dir={isQuestion ? "ltr" : "rtl"}
         className={cn(
-          "display flex flex-col items-center",
-          guestName ? "min-h-[9.5rem] sm:min-h-[12rem]" : "min-h-[5rem] justify-end"
+          "flex min-h-[8.5rem] items-center justify-center text-[clamp(1.9rem,9vw,3.75rem)] leading-[1.2] sm:min-h-[10rem]",
+          isQuestion ? "display" : "display-fa"
         )}
       >
-        {guestName && (
-          // Long names are set smaller so they fit.
-          <span
-            style={{
-              fontSize: `clamp(1.25rem, ${Math.min(16, 140 / guestName.length)}vw, ${Math.min(6.5, 90 / guestName.length)}rem)`,
-            }}
-          >
-          <SplitText
-            tag="span"
-            text={isPersianName ? `${guestName}،` : `${guestName},`}
-            // Persian letters come apart if they're split.
-            splitType={isPersianName ? "words" : "chars"}
-            effect="flip"
-            trigger="load"
-            hoverEffect="wave"
-            delay={70}
-            duration={1}
-            className={cn("text-primary", isPersianName ? "font-sans font-bold leading-[1.3]" : "leading-none")}
-          />
-          </span>
-        )}
-        {/* Changes at once, with no animation. */}
-        <span
-          dir={isQuestion ? "ltr" : "rtl"}
-          className={cn(
-            "mt-3 text-[clamp(1.75rem,7.5vw,3rem)] text-balance sm:mt-5",
-            isQuestion ? "max-w-[16ch] leading-[1.15] sm:max-w-none" : "display-fa font-sans leading-[1.3]"
+        <span className="max-w-[19ch] text-balance wrap-anywhere">
+          {guestName && (
+            <>
+              <bdi>{guestName}</bdi>
+              {isQuestion ? ", " : "، "}
+            </>
           )}
-        >
           {messages[hoverCount]}
         </span>
       </h1>
