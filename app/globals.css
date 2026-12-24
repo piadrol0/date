@@ -4,25 +4,25 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #640b25;
-  --foreground: #ffecee;
-  --card: #fff1f2;
-  --card-foreground: #3b0716;
-  --popover: #fff1f2;
-  --popover-foreground: #3b0716;
-  --primary: #c81440;
-  --primary-foreground: #ffffff;
-  --secondary: #ffdde1;
-  --secondary-foreground: #3b0716;
-  --muted: #ffdde1;
-  --muted-foreground: #84485a;
-  --accent: #c8da92;
-  --accent-foreground: #3b0716;
+  --background: #07172e;
+  --foreground: #fff6e6;
+  --card: #0c2342;
+  --card-foreground: #fff6e6;
+  --popover: #0c2342;
+  --popover-foreground: #fff6e6;
+  --primary: #ffa877;
+  --primary-foreground: #07172e;
+  --secondary: #12345a;
+  --secondary-foreground: #fff6e6;
+  --muted: #12345a;
+  --muted-foreground: #d3e3f2;
+  --accent: #18436f;
+  --accent-foreground: #fff6e6;
   --destructive: oklch(0.55 0.2 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: #eebfc6;
-  --input: #eebfc6;
-  --ring: #c81440;
+  --border: #2b5580;
+  --input: #386796;
+  --ring: #ffe2b0;
   --chart-1: oklch(0.65 0.2 350);
   --chart-2: oklch(0.75 0.15 350);
   --chart-3: oklch(0.55 0.18 350);
@@ -76,7 +76,7 @@
 
 @theme inline {
   --font-sans: var(--font-vazirmatn), system-ui, sans-serif;
-  --font-display: var(--font-lalezar), var(--font-vazirmatn), sans-serif;
+  --font-display: var(--font-young-serif), var(--font-vazirmatn), serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -120,146 +120,38 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html {
-    background: var(--background);
-  }
   body {
+    @apply bg-background text-foreground;
     min-height: 100dvh;
     overflow-x: clip;
-    color: var(--foreground);
   }
-  button:not(:disabled),
-  label:has(input:not(:disabled)) {
+  /* A soft wash behind every page. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(135deg, #0b4f5c 0%, #0a2c55 50%, #141f63 100%);
+  }
+  button:not(:disabled) {
     cursor: pointer;
   }
-}
-
-/* ---------- backdrop ---------- */
-
-.backdrop {
-  background: radial-gradient(120% 90% at 85% 0%, #a81238 0%, #7d0e2e 45%, #4a0619 100%);
-}
-
-.backdrop-shader {
-  animation: appear 0.8s ease-out both;
-}
-
-/* ---------- ticket ---------- */
-
-/* Both pieces have a bite out of the two corners that meet at the tear line. */
-.ticket {
-  --bite: 14px;
-}
-
-.ticket-main,
-.ticket-stub {
-  mask:
-    radial-gradient(circle var(--bite) at var(--bite-a), #0000 97%, #000),
-    radial-gradient(circle var(--bite) at var(--bite-b), #0000 97%, #000);
-  mask-composite: intersect;
-}
-
-/* Small screens: the stub sits on top and the tear line is horizontal. */
-.ticket-stub {
-  --bite-a: 0% 100%;
-  --bite-b: 100% 100%;
-  border-radius: 20px 20px 0 0;
-}
-
-.ticket-main {
-  --bite-a: 0% 0%;
-  --bite-b: 100% 0%;
-  position: relative;
-  border-radius: 0 0 20px 20px;
-}
-
-.ticket-main::before {
-  content: "";
-  position: absolute;
-  inset: 0 22px auto;
-  border-top: 2px dashed rgb(59 7 22 / 0.3);
-}
-
-/* Wide screens: the stub is on the left and the tear line is vertical. */
-@media (width >= 48rem) {
-  .ticket-stub {
-    --bite-a: 100% 0%;
-    --bite-b: 100% 100%;
-    border-radius: 24px 0 0 24px;
-  }
-
-  .ticket-main {
-    --bite-a: 0% 0%;
-    --bite-b: 0% 100%;
-    border-radius: 0 24px 24px 0;
-  }
-
-  .ticket-main::before {
-    inset: 22px auto 22px 0;
-    border-top: 0;
-    border-left: 2px dashed rgb(59 7 22 / 0.3);
+  ::selection {
+    background: #ff8a5c;
+    color: #fff;
   }
 }
 
-/* A choice being printed on the stub. */
-.stamp {
-  animation: stamp 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+/* Headings: Young Serif in English, bold Vazirmatn in Persian. */
+@utility display {
+  font-family: var(--font-young-serif), serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
-/* The finished ticket coming apart at the tear line. */
-.ticket-torn .ticket-stub {
-  --tear: translateY(-10px) rotate(-1deg);
-  animation: tear 0.7s 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
-}
-
-@media (width >= 48rem) {
-  .ticket-torn .ticket-stub {
-    --tear: translateX(-14px) rotate(-2deg);
-  }
-}
-
-/* ---------- invitation ---------- */
-
-.heartbeat {
-  rotate: -12deg;
-  animation: heartbeat 2.4s ease-in-out infinite;
-}
-
-.floating-heart {
-  opacity: 0;
-  animation: float-up 14s linear infinite;
-}
-
-@keyframes heartbeat {
-  0%, 40%, 100% { scale: 1; }
-  12% { scale: 1.05; }
-  22% { scale: 1.01; }
-  30% { scale: 1.04; }
-}
-
-@keyframes float-up {
-  0% { opacity: 0; transform: translateY(10vh) rotate(-12deg); }
-  15%, 65% { opacity: 0.45; }
-  100% { opacity: 0; transform: translateY(-100vh) rotate(18deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heartbeat,
-  .floating-heart {
-    animation: none;
-  }
-}
-
-@keyframes appear {
-  from { opacity: 0; }
-}
-
-@keyframes stamp {
-  from { opacity: 0; transform: scale(1.4) rotate(-4deg); }
-}
-
-@keyframes tear {
-  to { transform: var(--tear); }
+@utility display-fa {
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

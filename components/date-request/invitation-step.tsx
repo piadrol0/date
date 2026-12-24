@@ -1,15 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
-import { useSearchParams } from "next/navigation"
-import { Heart } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import emailjs from "@emailjs/browser"
+import Magnet from "@/components/react-bits/Magnet"
+import SplitText from "@/components/react-bits/SplitText"
+import StarBorder from "@/components/react-bits/StarBorder"
 import { Button } from "@/components/ui/button"
-import CurvedLoop from "@/components/CurvedLoop"
-import ShinyText from "@/components/ShinyText"
-import StarBorder from "@/components/StarBorder"
-import { AnimatedWords } from "./animated-words"
-import { getGuestName } from "./plan"
+import { cn } from "@/lib/utils"
+import { useGuest } from "./use-guest"
 
 interface InvitationStepProps {
   onAccept: () => void
@@ -28,10 +26,10 @@ export function InvitationStep({ onAccept, onReject,
   const [noButtonPosition, setNoButtonPosition] = useState({ x: 0, y: 0 })
   const [hoverCount, setHoverCount] = useState(0)
   const [attemptCount, setAttemptCount] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
   const noButtonRef = useRef<HTMLButtonElement>(null)
+  const noSpotRef = useRef<HTMLSpanElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const yesButtonRef = useRef<HTMLDivElement>(null)
-  const searchParams = useSearchParams()
   const startTime = useRef<number>(0)
 
   useEffect(() => {
@@ -42,7 +40,7 @@ export function InvitationStep({ onAccept, onReject,
     no: 0,
   })
   const [firstInteraction, setFirstInteraction] = useState<string | null>(null)
-  const id = searchParams.get("id")
+  const { id, name: guestName } = useGuest()
 
   const sendEmail = async (payload: any) => {
     try {
@@ -110,23 +108,8 @@ export function InvitationStep({ onAccept, onReject,
 
     sendEmail(payload)
   }
-  const people: Record<string, string> = {
-    h7k2: "Helia",
-    s9p4: "Roya",
-    n3x8: "Mania",
-    p5v6: "Parmida",
-    p1f1: "Paniz",
-    n2l1: "nazanin",
-    m8m8: "Maya",
-    m3e2: "Maede",
-    b1b2: "Melina",
-    emc2: "Atena",
-    a2f8: "Asal",
-    e2r3: "Nahal",
-    a1a2: "Anita",
-  }
-  const personName = people[id || ""] || "Unknown"
-  const guestName = getGuestName(id)
+  const personName = guestName ?? "Unknown"
+  const isPersianName = /\p{Script=Arabic}/u.test(guestName ?? "")
   const hasSentRef = useRef(false)
 
   useEffect(() => {
@@ -174,7 +157,7 @@ export function InvitationStep({ onAccept, onReject,
       p5v6: "/parmida.jpeg",
     }
 
-    favicon.href = icons[id || ""] || "/heart.svg"
+    favicon.href = icons[id || ""] || "/flower.svg"
   }, [guestName, id])
   const messages = [
     "Want to go on a date with me?",
@@ -190,183 +173,159 @@ export function InvitationStep({ onAccept, onReject,
     "وااااااااااا"
   ]
 
-  // Picked after mounting so the server and browser render the same markup.
-  const [hearts, setHearts] = useState<{ id: number; style: CSSProperties }[]>([])
-
-  useEffect(() => {
-    setHearts(
-      Array.from({ length: 14 }, (_, i) => ({
-        id: i,
-        style: {
-          left: `${Math.random() * 100}%`,
-          width: 12 + Math.random() * 26,
-          animationDuration: `${9 + Math.random() * 9}s`,
-          animationDelay: `${-Math.random() * 18}s`,
-        },
-      }))
-    )
-  }, [])
-
   const moveButton = useCallback(() => {
-    if (!containerRef.current || !noButtonRef.current) return
+    const button = noButtonRef.current
+    // Where the button sits when it hasn't moved.
+    const spot = noSpotRef.current?.getBoundingClientRect()
+    if (!button || !spot) return
     if (!firstInteraction) {
       setFirstInteraction("hover_no_button")
     }
 
-    // Hop to a spot inside the screen that is clear of the yes button and
+    // Hop to a spot inside the screen that is clear of the yes button and the words, and
     // noticeably far from where the button is now.
-    const button = noButtonRef.current
     const margin = 16
-    const maxLeft = containerRef.current.clientWidth - button.offsetWidth - margin
-    const maxTop = containerRef.current.clientHeight - button.offsetHeight - margin
+    const maxLeft = document.documentElement.clientWidth - button.offsetWidth - margin
+    const maxTop = window.innerHeight - button.offsetHeight - margin
     const current = button.getBoundingClientRect()
-    const box = containerRef.current.getBoundingClientRect()
     const yes = yesButtonRef.current?.getBoundingClientRect()
+    const heading = headingRef.current?.getBoundingClientRect()
+    const covers = (box: DOMRect | undefined, x: number, y: number) =>
+      box &&
+      x < box.right + margin &&
+      x + button.offsetWidth > box.left - margin &&
+      y < box.bottom + margin &&
+      y + button.offsetHeight > box.top - margin
 
     let left = margin
     let top = margin
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       left = margin + Math.random() * Math.max(0, maxLeft - margin)
       top = margin + Math.random() * Math.max(0, maxTop - margin)
 
-      const x = left + box.left
-      const y = top + box.top
-      const isFar = Math.hypot(x - current.left, y - current.top) > 140
-      const coversYes =
-        yes &&
-        x < yes.right + margin &&
-        x + button.offsetWidth > yes.left - margin &&
-        y < yes.bottom + margin &&
-        y + button.offsetHeight > yes.top - margin
-      if (isFar && !coversYes) break
+      const isFar = Math.hypot(left - current.left, top - current.top) > 140
+      if (isFar && !covers(yes, left, top) && !covers(heading, left, top)) break
     }
 
-    setNoButtonPosition({ x: left - button.offsetLeft, y: top - button.offsetTop })
+    setNoButtonPosition({ x: left - spot.left, y: top - spot.top })
     setHoverCount((prev) => Math.min(prev + 1, messages.length - 1))
     setAttemptCount((prev) => prev + 1)
   }, [messages.length])
 
   const isQuestion = hoverCount === 0
 
+  // The step fades out for a moment, long enough for a second click.
+  const acceptedRef = useRef(false)
+  const accept = () => {
+    if (acceptedRef.current) return
+    acceptedRef.current = true
+
+    const updated = { ...clickCount, yes: clickCount.yes + 1 }
+
+    setClickCount(updated)
+
+    sendFinalData("yes", updated)
+
+    onAccept()
+  }
+
   return (
-    <div
-      ref={containerRef}
-      dir="ltr"
-      className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 pt-10 pb-36 sm:px-12 sm:pb-44 lg:px-24"
-    >
-      <Heart
-        aria-hidden
-        strokeWidth={0}
-        className="heartbeat absolute -right-[14vmin] -bottom-[12vmin] -z-10 size-[85vmin] fill-[#e4244f]"
-      />
-
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        {hearts.map((heart) => (
-          <Heart
-            key={heart.id}
-            strokeWidth={0}
-            className="floating-heart absolute bottom-0 fill-[#ff8fa3]"
-            style={heart.style}
-          />
-        ))}
-      </div>
-
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-4 -z-10 sm:bottom-0">
-        <CurvedLoop
-          marqueeText="Say yes"
-          separator="♥"
-          color="#c8da92"
-          separatorColor="#ffffff"
-          className="font-display"
-          fontWeight={400}
-          fontSize={88}
-          speed={1.2}
-          shape="wave"
-          curveAmount={120}
-          interactive={false}
-        />
-      </div>
-
-      {/* Room for the whole question, so the buttons stay put when the message changes. */}
+    <div dir="ltr" className="text-center">
+      {/* Room for the whole question, so the buttons stay put when the words change. */}
       <h1
+        ref={headingRef}
         aria-live="polite"
-        className="flex min-h-[4lh] max-w-[8em] flex-col items-start justify-center font-display text-[clamp(2.75rem,min(10vw,14vh),6.75rem)] leading-[1.08] text-white sm:min-h-[3lh]"
+        className={cn(
+          "display flex flex-col items-center",
+          guestName ? "min-h-[9.5rem] sm:min-h-[12rem]" : "min-h-[5rem] justify-end"
+        )}
       >
-        {isQuestion && guestName && (
-          <span className="text-accent">
-            <AnimatedWords dir="ltr" text={`${guestName},`} />
+        {guestName && (
+          // Long names are set smaller so they fit.
+          <span
+            style={{
+              fontSize: `clamp(1.25rem, ${Math.min(16, 140 / guestName.length)}vw, ${Math.min(6.5, 90 / guestName.length)}rem)`,
+            }}
+          >
+          <SplitText
+            tag="span"
+            text={isPersianName ? `${guestName}،` : `${guestName},`}
+            // Persian letters come apart if they're split.
+            splitType={isPersianName ? "words" : "chars"}
+            effect="flip"
+            trigger="load"
+            hoverEffect="wave"
+            delay={70}
+            duration={1}
+            className={cn("text-primary", isPersianName ? "font-sans font-bold leading-[1.3]" : "leading-none")}
+          />
           </span>
         )}
-        <AnimatedWords
+        {/* Changes at once, with no animation. */}
+        <span
           dir={isQuestion ? "ltr" : "rtl"}
-          text={messages[hoverCount]}
-        />
+          className={cn(
+            "mt-3 text-[clamp(1.75rem,7.5vw,3rem)] text-balance sm:mt-5",
+            isQuestion ? "max-w-[16ch] leading-[1.15] sm:max-w-none" : "display-fa font-sans leading-[1.3]"
+          )}
+        >
+          {messages[hoverCount]}
+        </span>
       </h1>
 
-      <p className="mt-4 text-base sm:text-xl">
-        <ShinyText
-          text="A simple question, but an important one"
-          color="#ffc9d1"
-          shineColor="#ffffff"
-          speed={2.5}
-          delay={1}
-        />{" "}
-        ✨
+      <p className="mt-5 text-balance text-foreground sm:text-lg">
+        A simple question, but an important one{"\u00a0"}✨
       </p>
 
-      <div className="mt-8 flex gap-5">
+      <div className="mt-8 flex items-center justify-center gap-4">
         {/* Every dodge of the no button makes this one a little bigger. */}
         <div
           ref={yesButtonRef}
-          className="origin-left transition-transform duration-300"
+          className="transition-transform duration-300"
           style={{ transform: `scale(${1 + hoverCount * 0.04})` }}
         >
-          <StarBorder
+          <Magnet padding={70} magnetStrength={4}>
+            <StarBorder
+              onClick={accept}
+              color="#ffffff"
+              trailColor="#ff8a5c"
+              backgroundColor="linear-gradient(110deg, #ffdc9c, #ffa877)"
+              textColor="#07172e"
+              borderColor="rgb(255 255 255 / 0.35)"
+              radius={999}
+              thickness={2}
+              stars={2}
+              glow={1}
+              duration={4}
+              className="h-14 min-w-32 text-lg font-bold! focus-visible:ring-3 focus-visible:ring-white"
+            >
+              YES
+            </StarBorder>
+          </Magnet>
+        </div>
+
+        <span ref={noSpotRef} className="relative z-10 inline-block">
+          <Button
+            ref={noButtonRef}
+            size="lg"
+            variant="soft"
+            className="h-14 min-w-28 bg-[#12345a] text-lg font-bold transition-transform duration-300 hover:bg-[#12345a]"
+            style={{
+              transform: `translate(${noButtonPosition.x}px, ${noButtonPosition.y}px)`,
+            }}
+            onMouseEnter={moveButton}
+            onTouchStart={moveButton}
             onClick={() => {
-              const updated = { ...clickCount, yes: clickCount.yes + 1 }
+              const updated = { ...clickCount, no: clickCount.no + 1 }
 
               setClickCount(updated)
 
-              sendFinalData("yes", updated)
-
-              onAccept()
+              sendFinalData("no", updated)
             }}
-            backgroundColor="#c8da92"
-            textColor="#3b0716"
-            borderColor="#eaf4cb"
-            color="#ffffff"
-            trailColor="#ff5d78"
-            thickness={3}
-            radius={14}
-            stars={2}
-            glow={1}
-            sparkle
-            duration={4}
-            className="h-14 min-w-32 font-display text-2xl font-normal"
           >
-            YES
-          </StarBorder>
-        </div>
-
-        <Button
-          ref={noButtonRef}
-          variant="outline"
-          className="z-10 h-14 min-w-32 rounded-[14px] border-2 border-white/80 bg-background font-display text-2xl font-normal text-white duration-300 hover:bg-background hover:text-white focus-visible:ring-white"
-          style={{
-            transform: `translate(${noButtonPosition.x}px, ${noButtonPosition.y}px)`,
-          }}
-          onMouseEnter={moveButton}
-          onTouchStart={moveButton}
-          onClick={() => {
-            const updated = { ...clickCount, no: clickCount.no + 1 }
-
-            setClickCount(updated)
-
-            sendFinalData("no", updated)
-          }}
-        >
-          NO
-        </Button>
+            NO
+          </Button>
+        </span>
       </div>
     </div>
   )

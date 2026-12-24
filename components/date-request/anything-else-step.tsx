@@ -1,57 +1,48 @@
 "use client"
 
-import StarBorder from "@/components/StarBorder"
-import { Ticket, type TicketDetails } from "./ticket"
+import FoldSend from "@/components/react-bits/FoldSend"
+import { Textarea } from "@/components/ui/textarea"
+import { Question } from "./question"
 
 interface AnythingElseStepProps {
-  guestName: string | null
-  details: TicketDetails
+  /** Everything picked so far, for a last look before it's sent. */
+  summary: string
   text: string
   onTextChange: (text: string) => void
   onSubmit: () => void
-  onBack: () => void
 }
 
-export function AnythingElseStep({
-  guestName,
-  details,
-  text,
-  onTextChange,
-  onSubmit,
-  onBack,
-}: AnythingElseStepProps) {
+export function AnythingElseStep({ summary, text, onTextChange, onSubmit }: AnythingElseStepProps) {
   return (
-    <Ticket
+    <Question
       title="چیزی هست بهم بگی؟"
       description="این قسمت دو ماه دیگه پیامش میاد برام و می‌تونی هر چیزی خواستی بنویسی."
-      guestName={guestName}
-      details={details}
-      onBack={onBack}
     >
-      <label htmlFor="anything-else" className="mb-2 block text-sm font-medium">
-        پیامت (اختیاری)
-      </label>
-      <textarea
-        id="anything-else"
+      <Textarea
+        aria-label="پیامت (اختیاری)"
+        placeholder="اختیاری"
         dir="auto"
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
-        className="block min-h-44 w-full resize-y rounded-xl border-2 border-input bg-white p-4 text-base leading-8 outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/30"
+        className="max-h-60 min-h-28 resize-none rounded-3xl border-white/20 bg-white/10 px-5 py-4 text-base leading-7 shadow-none md:text-base"
       />
-      <StarBorder
-        className="mt-7 min-h-13 w-full text-base font-semibold"
-        backgroundColor="#c81440"
-        textColor="#ffffff"
-        borderColor="#e4244f"
-        color="#ffffff"
-        trailColor="#c8da92"
-        thickness={3}
-        stars={2}
-        glow={0.8}
-        onClick={onSubmit}
-      >
-        ثبت قرار
-      </StarBorder>
-    </Ticket>
+      <p className="mt-3 text-sm text-muted-foreground">{summary}</p>
+      {/* Folds the note and flies off with it; the next step does the sending. */}
+      <div dir="ltr" className="mt-6">
+        <FoldSend
+          label="ثبت قرار"
+          pendingLabel="در حال ارسال"
+          successLabel="رفت"
+          onSuccess={onSubmit}
+          background="linear-gradient(100deg, #ffdc9c, #ffa877)"
+          color="#07172e"
+          successColor="#07172e"
+          width={260}
+          height={60}
+          radius={30}
+          className="text-lg! font-semibold! tracking-normal!"
+        />
+      </div>
+    </Question>
   )
 }

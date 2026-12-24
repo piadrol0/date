@@ -92,7 +92,7 @@ const SideRays = ({
             if (!containerRef.current) return;
 
             const renderer = new Renderer({
-                dpr: 1,
+                dpr: Math.min(window.devicePixelRatio, 2),
                 alpha: true
             });
             rendererRef.current = renderer;
@@ -199,7 +199,7 @@ void main() {
 
             const updateSize = () => {
                 if (!containerRef.current || !renderer) return;
-                renderer.dpr = 1;
+                renderer.dpr = Math.min(window.devicePixelRatio, 2);
                 const { clientWidth: w, clientHeight: h } = containerRef.current;
                 renderer.setSize(w, h);
                 uniforms.iResolution.value = [w * renderer.dpr, h * renderer.dpr];

@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import emailjs from "@emailjs/browser"
-import { Check, Pause, Play } from "lucide-react"
+import { Pause, Play } from "lucide-react"
+import CurvedLoop from "@/components/react-bits/CurvedLoop"
+import TearTicket from "@/components/react-bits/TearTicket"
 import { Button } from "@/components/ui/button"
-import ShinyText from "@/components/ShinyText"
 import TiltedCard from "@/components/TiltedCard"
-import { Spinner } from "@/components/ui/spinner"
 import { gregorianToJalali } from "@/lib/utils"
 import { getScene } from "@/lib/surprise"
-import { getPlace } from "./plan"
-import { Ticket } from "./ticket"
+import { activityLabels, describeDate, getPlace, toPersianDigits } from "./plan"
+import type { OrbState } from "./date-request-flow"
+import { Question } from "./question"
 
 interface DateDetails {
   date: Date | null
@@ -25,6 +26,7 @@ interface ConfirmationStepProps {
   userName: string
   /** Shown on screen. */
   guestName: string | null
+  onOrbChange: (state: OrbState) => void
 }
 
 const months = [
@@ -43,7 +45,12 @@ const formatDate = (date: Date) => {
   return `${jd} ${months[jm - 1]}`
 }
 
-export function ConfirmationStep({ details, userName, guestName }: ConfirmationStepProps) {
+export function ConfirmationStep({
+  details,
+  userName,
+  guestName,
+  onOrbChange,
+}: ConfirmationStepProps) {
   const [status, setStatus] = useState<"sending" | "success" | "error">("sending")
   const sentRef = useRef(false)
 
@@ -91,6 +98,11 @@ export function ConfirmationStep({ details, userName, guestName }: ConfirmationS
     audio.play().catch(() => { })
   }, [])
 
+  // The orb thinks while the answer is sending.
+  useEffect(() => {
+    onOrbChange(status === "sending" ? "thinking" : "listening")
+  }, [status, onOrbChange])
+
   const togglePlay = () => {
     const audio = audioRef.current
     if (!audio) return
@@ -98,71 +110,105 @@ export function ConfirmationStep({ details, userName, guestName }: ConfirmationS
     else audio.pause()
   }
 
+  const date = details.date && describeDate(details.date)
+  const [torn, setTorn] = useState(false)
+  const plan = details.activity && (activityLabels[details.activity] ?? details.activity)
+
   return (
-    <Ticket
+    <Question
       title={
         status === "success"
           ? "قرارمون قطعی شد"
           : status === "error"
             ? "قرارمون هنوز ثبت نشده"
-            : "داریم قرارمون رو ثبت می‌کنیم"
+            : "یه لحظه صبر کن…"
       }
-      description={scene.text}
-      guestName={guestName}
-      details={details}
-      torn={status === "success"}
+      description={
+        <span role="status">
+          {status === "sending" && "دارم قرارمون رو ثبت می‌کنم."}
+          {status === "error" && "جوابت ارسال نشد. اینترنتت رو چک کن و دوباره بفرست."}
+          {status === "success" && (
+            <>
+              {guestName && (
+                <>
+                  <bdi>{guestName}</bdi>،{" "}
+                </>
+              )}
+              {scene.text}
+            </>
+          )}
+        </span>
+      }
     >
-      {place && (
-        <p className="text-lg">
-          جایی که توی ذهنمه: <strong className="font-bold text-primary">{place}</strong>
-        </p>
+      {status === "error" && (
+        <Button size="lg" className="mb-7 w-full" onClick={send}>
+          دوباره بفرست
+        </Button>
       )}
 
-      <div role="status" className="mt-4 text-sm leading-6">
-        {status === "sending" && (
-          <p className="flex items-center gap-2 text-muted-foreground">
-            <Spinner className="size-4" />
-            در حال ارسال…
-          </p>
-        )}
-        {status === "success" && (
-          <p className="flex items-center gap-2">
-            <Check className="size-5 text-primary" />
-            جوابت به دستم رسید.
-          </p>
-        )}
-        {status === "error" && (
-          <div className="rounded-xl bg-secondary p-4">
-            <p>جوابت ارسال نشد. اینترنتت رو چک کن و دوباره بفرست.</p>
-            <Button className="mt-3 h-11" onClick={send}>
-              دوباره بفرست
-            </Button>
+      <div dir="ltr" className="flex justify-center">
+        <TearTicket
+          orientation="vertical"
+          width={300}
+          height={390}
+          stubSize={92}
+          radius={28}
+          background="#fff0d6"
+          stubBackground="#ffa877"
+          color="#07172e"
+          border={false}
+          torn={torn}
+          onTear={() => setTorn(true)}
+          ariaLabel="پاره کردن ته بلیت"
+          stub={
+            <div dir="rtl" className="flex h-full items-center justify-center font-semibold">
+              ته بلیت رو بکش و پاره کن
+            </div>
+          }
+        >
+          <div dir="rtl" className="flex h-full flex-col items-center justify-center text-center">
+            {date && (
+              <>
+                <p className="text-lg">{date.weekday}</p>
+                <p className="display-fa bg-[linear-gradient(120deg,#f0602e,#d94a35_50%,#b8324a)] bg-clip-text text-8xl leading-[1.15] text-transparent">
+                  {date.day}
+                </p>
+                <p className="display-fa text-2xl leading-none">{date.month}</p>
+              </>
+            )}
+            <p className="mt-5 text-lg font-semibold">
+              {details.time && `ساعت ${toPersianDigits(details.time)}`}
+            </p>
+            <p>{[plan, place].filter(Boolean).join("، ")}</p>
           </div>
-        )}
+        </TearTicket>
       </div>
+      <p role="status" className="mt-3 min-h-7 leading-7">
+        {torn && "دیگه راه برگشت نداری."}
+      </p>
 
-      <div className="mt-8 flex items-center gap-4 border-t-2 border-dashed border-border pt-6">
+      <div className="mt-4 flex items-center gap-4 rounded-3xl border border-white/20 bg-white/10 p-3 text-start">
         <div className="shrink-0">
           <TiltedCard
             imageSrc="/drake.jpg"
             altText=""
-            containerWidth={96}
-            containerHeight={96}
-            imageWidth={96}
-            imageHeight={96}
-            radius={12}
+            containerWidth={64}
+            containerHeight={64}
+            imageWidth={64}
+            imageHeight={64}
+            radius={16}
             rotateAmplitude={18}
-            scaleOnHover={1.1}
+            scaleOnHover={1.08}
             showTooltip={false}
             gyroscope={false}
           />
         </div>
-        <p dir="ltr" className="min-w-0 flex-1 text-right leading-6 font-medium text-balance">
+        <p dir="ltr" className="min-w-0 flex-1 text-right leading-6 text-balance">
           {scene.mood}
         </p>
         <Button
           size="icon"
-          className="size-12 rounded-full"
+          className="size-12"
           onClick={togglePlay}
           aria-label={isPlaying ? "توقف آهنگ" : "پخش آهنگ"}
         >
@@ -177,16 +223,17 @@ export function ConfirmationStep({ details, userName, guestName }: ConfirmationS
         />
       </div>
 
-      <p dir="ltr" className="mt-6 text-center font-display text-2xl">
-        <ShinyText
-          text="Take care pretty Lady"
-          color="#c81440"
-          shineColor="#ff9db0"
-          speed={2.5}
-          delay={1}
-        />{" "}
-        ✨
-      </p>
-    </Ticket>
+      <div dir="ltr" className="display -mx-6 mt-10 -mb-2 overflow-hidden pb-4 sm:-mx-10">
+        <CurvedLoop
+          marqueeText="Take care pretty Lady ✨"
+          speed={1.2}
+          curveAmount={130}
+          fontSize={100}
+          fontWeight={400}
+          color="#ffd79a"
+          edgeFade={12}
+        />
+      </div>
+    </Question>
   )
 }

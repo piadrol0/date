@@ -1,33 +1,32 @@
 import type { Metadata, Viewport } from 'next'
-import { Lalezar, Vazirmatn } from 'next/font/google'
+import { Vazirmatn, Young_Serif } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
-import { Backdrop } from '@/components/Backdrop'
-import ClickSpark from '@/components/ClickSpark'
 
 const vazirmatn = Vazirmatn({
   subsets: ['arabic', 'latin'],
   variable: '--font-vazirmatn',
 })
 
-// Lalezar is drawn from 1960s–70s Iranian film-poster lettering
-const lalezar = Lalezar({
+// English headings. Its even strokes stay readable on the silk.
+const youngSerif = Young_Serif({
   weight: '400',
-  subsets: ['arabic', 'latin'],
-  variable: '--font-lalezar',
+  subsets: ['latin'],
+  variable: '--font-young-serif',
 })
 
 export const metadata: Metadata = {
   title: 'دعوت‌نامه',
   description: 'A romantic date invitation',
   icons: {
-    icon: '/heart.svg',
+    icon: '/flower.svg',
     apple: '/apple-icon.png',
   },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#640b25',
+  themeColor: '#07172e',
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -36,19 +35,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${lalezar.variable}`}>
+    <html
+      lang="fa"
+      dir="rtl"
+      className={`${vazirmatn.variable} ${youngSerif.variable}`}
+    >
       <body className="font-sans antialiased">
-        <Backdrop />
-        <ClickSpark
-          sparkColor={['#ff8fa3', '#c8da92', '#ffffff']}
-          shape="star"
-          sparkSize={14}
-          sparkRadius={48}
-          sparkCount={10}
-          duration={600}
-        >
-          {children}
-        </ClickSpark>
+        {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

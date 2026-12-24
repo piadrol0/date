@@ -389,7 +389,7 @@ const CurvedLoop: FC<CurvedLoopProps> = ({
     >
       <svg
         ref={svgRef}
-        className="select-none w-full overflow-visible block aspect-[100/12] uppercase leading-none fill-current"
+        className="select-none w-full overflow-visible block aspect-[100/12] leading-none fill-current"
         viewBox={geometry.viewBox}
         style={{
           fontSize,

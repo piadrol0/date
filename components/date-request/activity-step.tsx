@@ -1,112 +1,67 @@
 "use client"
 
-import { useState, type ComponentType } from "react"
-import {
-  Cat,
-  Clapperboard,
-  Coffee,
-  Gift,
-  Palette,
-  Trees,
-  UtensilsCrossed,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { activityLabels, getPlace } from "./plan"
-import { Option, Ticket, type TicketDetails } from "./ticket"
+import type { ReactNode } from "react"
+import { Cat, Clapperboard, Coffee, Gift, Palette, TreePine, Utensils } from "lucide-react"
+import GlassIcons from "@/components/react-bits/GlassIcons"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { activityLabels } from "./plan"
+import { Question } from "./question"
 
 interface ActivityStepProps {
-  guestName: string | null
-  details: TicketDetails
+  activity: string | null
   onSelect: (activity: string) => void
-  onBack: () => void
 }
-
-function EightBall({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      className={className}
-      aria-hidden
-    >
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="10.200" r="1.700" />
-      <circle cx="12" cy="14" r="2.100" />
-    </svg>
-  )
-}
-
-const activities: { value: string; Icon: ComponentType<{ className?: string }> }[] = [
-  { value: "restaurant", Icon: UtensilsCrossed },
-  { value: "cafe", Icon: Coffee },
-  { value: "park", Icon: Trees },
-  { value: "museum", Icon: Palette },
-  { value: "cat", Icon: Cat },
-  { value: "movie", Icon: Clapperboard },
-  { value: "bowling", Icon: EightBall },
-]
 
 const SURPRISE = "surprise"
 const surprisePool = ["cafe", "restaurant", "park", "movie", "bowling", "museum"]
 
-export function ActivityStep({ guestName, details, onSelect, onBack }: ActivityStepProps) {
-  const [selected, setSelected] = useState(details.activity)
+const EightBall = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="9.700" r="2.200" />
+    <circle cx="12" cy="14.600" r="2.700" />
+  </svg>
+)
 
-  const handleConfirm = () => {
-    if (!selected) return
-    onSelect(
-      selected === SURPRISE
-        ? surprisePool[Math.floor(Math.random() * surprisePool.length)]
-        : selected
-    )
-  }
+const options: { value: string; icon: ReactNode; from: string; to: string }[] = [
+  { value: "restaurant", icon: <Utensils />, from: "#ffd27a", to: "#ff9a3d" },
+  { value: "cafe", icon: <Coffee />, from: "#ffb27a", to: "#ff6f3d" },
+  { value: "park", icon: <TreePine />, from: "#7fe8c4", to: "#12b48c" },
+  { value: "museum", icon: <Palette />, from: "#7be3ea", to: "#129fb8" },
+  { value: "cat", icon: <Cat />, from: "#ffa08f", to: "#ee4f52" },
+  { value: "movie", icon: <Clapperboard />, from: "#8cc0ff", to: "#2a78f0" },
+  { value: "bowling", icon: <EightBall />, from: "#a3b0ff", to: "#4a5cf0" },
+  { value: SURPRISE, icon: <Gift />, from: "#ffe08a", to: "#f5ae2a" },
+]
 
-  const options = [
-    ...activities.map(({ value, Icon }) => ({
-      value,
-      Icon,
-      label: activityLabels[value],
-      note: getPlace(value, details.time),
-    })),
-    { value: SURPRISE, Icon: Gift, label: "سورپرایزم کن", note: "انتخابش با من" },
-  ]
+export function ActivityStep({ activity, onSelect }: ActivityStepProps) {
+  const isMobile = useIsMobile()
 
   return (
-    <Ticket
-      title="چیکار کنیم؟"
-      description="جاهایی که نوشتم پیشنهاد منه برای ساعتی که انتخاب کردی."
-      guestName={guestName}
-      details={{ ...details, activity: selected === SURPRISE ? "سورپرایز" : selected }}
-      current="activity"
-      onBack={onBack}
-    >
-      <fieldset>
-        <legend className="sr-only">برنامه‌ی قرار</legend>
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          {options.map(({ value, Icon, label, note }) => (
-            <Option
-              key={value}
-              name="activity"
-              value={value}
-              checked={selected === value}
-              onSelect={() => setSelected(value)}
-              className="min-h-16 items-center gap-3 sm:px-4"
-            >
-              <Icon className="size-6 shrink-0" />
-              <span className="min-w-0">
-                <span className="block leading-6 font-semibold">{label}</span>
-                {note && <span className="block text-sm leading-5 opacity-80">{note}</span>}
-              </span>
-            </Option>
-          ))}
-        </div>
-      </fieldset>
-
-      <Button size="lg" className="mt-7 w-full" disabled={!selected} onClick={handleConfirm}>
-        تأیید برنامه
-      </Button>
-    </Ticket>
+    <Question title="چیکار کنیم؟" description="یکی رو بزن، جاش رو خودم پیدا می‌کنم.">
+      <GlassIcons
+        size={isMobile ? 60 : 84}
+        gap={isMobile ? 20 : 30}
+        columns={4}
+        labels="always"
+        iconColor="#ffffff"
+        className="pt-2 pb-8"
+        items={options.map(({ value, icon, from, to }) => {
+          const label = activityLabels[value] ?? "سورپرایز"
+          return {
+            id: value,
+            icon,
+            label: value === activity ? `✓ ${label}` : label,
+            color: `linear-gradient(135deg, ${from}, ${to})`,
+            onClick: () =>
+              onSelect(
+                value === SURPRISE
+                  ? surprisePool[Math.floor(Math.random() * surprisePool.length)]
+                  : value
+              ),
+          }
+        })}
+      />
+    </Question>
   )
 }

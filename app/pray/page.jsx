@@ -1,4 +1,4 @@
-import Image from "next/image"
+import { Gallery } from "@/components/Gallery"
 
 const images = [
   { src: "/1.jpg", width: 235, height: 217 },
@@ -11,15 +11,8 @@ const images = [
 
 export default function PrayPage() {
   return (
-    <main className="mx-auto max-w-6xl gap-4 px-4 py-8 sm:columns-2 sm:py-12 lg:columns-3">
-      {images.map((image, i) => (
-        <Image
-          key={image.src}
-          {...image}
-          alt={`تصویر ${i + 1}`}
-          className="mb-4 h-auto w-full break-inside-avoid rounded-xl"
-        />
-      ))}
+    <main className="min-h-dvh">
+      <Gallery images={images} />
     </main>
   )
 }

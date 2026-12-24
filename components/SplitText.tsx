@@ -18,7 +18,6 @@ export interface SplitTextProps {
     threshold?: number;
     rootMargin?: string;
     tag?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span';
-    direction?: 'ltr' | 'rtl';
     textAlign?: React.CSSProperties['textAlign'];
     onLetterAnimationComplete?: () => void;
 }
@@ -35,7 +34,6 @@ const SplitText: React.FC<SplitTextProps> = ({
     threshold = 0.1,
     rootMargin = '-100px',
     tag = 'p',
-    direction = 'ltr',
     textAlign = 'center',
     onLetterAnimationComplete
 }) => {
@@ -160,11 +158,11 @@ const SplitText: React.FC<SplitTextProps> = ({
     const renderTag = () => {
         const style: React.CSSProperties = {
             textAlign,
-            direction,
+            direction: "ltr",
             wordWrap: 'break-word',
             willChange: 'transform, opacity'
         };
-        const classes = `split-parent inline-block whitespace-normal ${className}`;
+        const classes = `split-parent overflow-hidden inline-block whitespace-normal ${className}`;
         const Tag = (tag || 'p') as React.ElementType;
 
         return (
