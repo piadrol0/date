@@ -1,155 +1,92 @@
 "use client"
 
 import { useState } from "react"
-import { Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import Grainient from "@/components/Grainient"
-import SideRays from "../SideRays"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { tehranNow, toPersianDigits } from "./plan"
+import { Option, Ticket, type TicketDetails } from "./ticket"
 
 interface TimeStepProps {
+  guestName: string | null
+  details: TicketDetails
   onSelect: (time: string) => void
   onBack: () => void
 }
 
 const timeGroups = [
-  {
-    label: "صبح ☀️",
-    slots: ["10:00", "12:00"],
-  },
-  {
-    label: "بعدازظهر 🌤",
-    slots: ["14:00", "16:00"],
-  },
-  {
-    label: "شب 🌙",
-    slots: ["18:00", "20:00", "21:00", "22:00"],
-  },
+  { label: "صبح و ظهر", slots: ["10:00", "12:00"] },
+  { label: "بعدازظهر", slots: ["14:00", "16:00"] },
+  { label: "شب", slots: ["18:00", "20:00", "21:00", "22:00"] },
 ]
 
-const getSuggestedTime = () => {
-  const hour = new Date().getHours()
+const allSlots = timeGroups.flatMap((group) => group.slots)
 
+const getSuggestedTime = (hour: number) => {
   if (hour < 12) return "14:00"
   if (hour < 16) return "18:00"
   return "16:00"
 }
 
-export function TimeStep({ onSelect }: TimeStepProps) {
-  const [selectedTime, setSelectedTime] = useState<string | null>(null)
-  const [showTooLateDialog, setShowTooLateDialog] = useState(false)
+export function TimeStep({ guestName, details, onSelect, onBack }: TimeStepProps) {
+  const [now] = useState(tehranNow)
 
-  const suggestedTime = getSuggestedTime()
+  // Hours that have already gone by can't be picked for today.
+  const isToday = details.date?.toDateString() === now.toDateString()
+  const isAvailable = (slot: string) => !isToday || parseInt(slot) > now.getHours()
 
-  const handleTimeSelect = (timeValue: string) => {
-    const hour = parseInt(timeValue.split(":")[0])
+  const available = allSlots.filter(isAvailable)
+  const preferred = getSuggestedTime(now.getHours())
+  const suggestedTime = available.includes(preferred) ? preferred : available[0]
 
-    if (hour >= 23) {
-      setShowTooLateDialog(true)
-      return
-    }
-
-    setSelectedTime(timeValue)
-  }
+  const [selectedTime, setSelectedTime] = useState(
+    details.time && isAvailable(details.time) ? details.time : null
+  )
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-8">
-
-      {/* Background */}
-      <div className="absolute inset-0 z-0">
-        <Grainient className="w-full h-full" />
-      </div>
-
-      <div className="absolute inset-0 z-10 pointer-events-none">
-        <SideRays />
-      </div>
-
-      <Card className="relative z-20 w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Clock className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle>چه ساعتی بیام دنبالت؟</CardTitle>
-
-          {/* Suggestion */}
-          <p className="text-sm text-muted-foreground mt-2">
-            پیشنهاد ما: <span className="font-semibold text-primary">{suggestedTime}</span>
-          </p>
-        </CardHeader>
-
-        <CardContent className="space-y-6">
-
-          {timeGroups.map((group) => (
-            <div key={group.label} className="space-y-2">
-
-              <p className="text-sm text-muted-foreground">
-                {group.label}
-              </p>
-
-              <div className="grid grid-cols-2 gap-2">
-                {group.slots.map((slot) => (
-                  <button
-                    key={slot}
-                    onClick={() => handleTimeSelect(slot)}
-                    className={`
-                      relative rounded-xl border-2 p-3 text-center transition-all
-                      ${selectedTime === slot
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:border-primary/50 hover:bg-secondary"
-                      }
-                      ${suggestedTime === slot && !selectedTime
-                        ? "border-yellow-400 bg-yellow-400/10"
-                        : ""
-                      }
-                    `}
-                  >
-                    {slot}
-
-                    {suggestedTime === slot && (
-                      <span className="absolute -top-2 -right-2 text-[10px] bg-yellow-400 text-black px-2 py-[2px] rounded-full">
-                        پیشنهادی
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
+    <Ticket
+      title="چه ساعتی بیام دنبالت؟"
+      description={
+        suggestedTime
+          ? `پیشنهاد من ساعت ${toPersianDigits(suggestedTime)} است.`
+          : "برای امروز دیگه دیر شده. برگرد و یه روز دیگه انتخاب کن."
+      }
+      guestName={guestName}
+      details={{ ...details, time: selectedTime }}
+      current="time"
+      onBack={onBack}
+    >
+      <div className="space-y-5">
+        {timeGroups.map((group) => (
+          <fieldset key={group.label}>
+            <legend className="mb-2 text-sm font-medium text-muted-foreground">
+              {group.label}
+            </legend>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+              {group.slots.map((slot) => (
+                <Option
+                  key={slot}
+                  name="time"
+                  value={slot}
+                  checked={selectedTime === slot}
+                  disabled={!isAvailable(slot)}
+                  onSelect={() => setSelectedTime(slot)}
+                  className="items-center justify-center font-display text-2xl leading-none"
+                >
+                  {toPersianDigits(slot)}
+                </Option>
+              ))}
             </div>
-          ))}
+          </fieldset>
+        ))}
+      </div>
 
-          <Button
-            onClick={() => selectedTime && onSelect(selectedTime)}
-            disabled={!selectedTime}
-            className="w-full"
-          >
-            تأیید ساعت
-          </Button>
-
-        </CardContent>
-      </Card>
-
-      {/* Dialog */}
-      <AlertDialog open={showTooLateDialog} onOpenChange={setShowTooLateDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>یه کم دیر شد 😏</AlertDialogTitle>
-            <AlertDialogDescription>
-              بهتره یه ساعت زودتر انتخاب کنی
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogAction className="w-full">
-            باشه
-          </AlertDialogAction>
-        </AlertDialogContent>
-      </AlertDialog>
-
-    </div>
+      <Button
+        size="lg"
+        className="mt-7 w-full"
+        disabled={!selectedTime}
+        onClick={() => selectedTime && onSelect(selectedTime)}
+      >
+        تأیید ساعت
+      </Button>
+    </Ticket>
   )
 }

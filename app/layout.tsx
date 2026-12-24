@@ -1,25 +1,33 @@
-import type { Metadata } from 'next'
-import { Vazirmatn } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Lalezar, Vazirmatn } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
-import Grainient from '@/components/Grainient';
+import { Backdrop } from '@/components/Backdrop'
+import ClickSpark from '@/components/ClickSpark'
 
-const vazirmatn = Vazirmatn({ subsets: ["arabic"] });
+const vazirmatn = Vazirmatn({
+  subsets: ['arabic', 'latin'],
+  variable: '--font-vazirmatn',
+})
+
+// Lalezar is drawn from 1960s–70s Iranian film-poster lettering
+const lalezar = Lalezar({
+  weight: '400',
+  subsets: ['arabic', 'latin'],
+  variable: '--font-lalezar',
+})
 
 export const metadata: Metadata = {
-
+  title: 'دعوت‌نامه',
   description: 'A romantic date invitation',
-  generator: 'v0.app',
   icons: {
-    icon: [
-      {
-        url: '/helia.jpg',
-        media: '(prefers-color-scheme: light)',
-      },
-
-    ],
+    icon: '/heart.svg',
     apple: '/apple-icon.png',
   },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#640b25',
 }
 
 export default function RootLayout({
@@ -28,46 +36,20 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="fa" dir="rtl" className="">
-      <body className={`${vazirmatn.className} antialiased`}>
-        <div className="relative min-h-screen w-screen overflow-x-hidden">
-
-          {/* Background */}
-          <div className="absolute inset-0 z-0">
-            <Grainient
-              className="w-full h-full"
-              color1="#ffffff"
-              color2="#ff2757"
-              color3="#B497CF"
-              timeSpeed={0.25}
-              colorBalance={-0.13}
-              warpStrength={1}
-              warpFrequency={10.5}
-              warpSpeed={2}
-              warpAmplitude={50}
-              blendAngle={0}
-              blendSoftness={0.05}
-              rotationAmount={460}
-              noiseScale={2}
-              grainAmount={0.1}
-              grainScale={2}
-              grainAnimated={false}
-              contrast={1.5}
-              gamma={1}
-              saturation={1}
-              centerX={0}
-              centerY={0}
-              zoom={0.9}
-            />
-          </div>
-
-          {/* Content */}
-          <div className="relative z-10">
-            {children}
-          </div>
-
-          {process.env.NODE_ENV === 'production' && <Analytics />}
-        </div>
+    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${lalezar.variable}`}>
+      <body className="font-sans antialiased">
+        <Backdrop />
+        <ClickSpark
+          sparkColor={['#ff8fa3', '#c8da92', '#ffffff']}
+          shape="star"
+          sparkSize={14}
+          sparkRadius={48}
+          sparkCount={10}
+          duration={600}
+        >
+          {children}
+        </ClickSpark>
+        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

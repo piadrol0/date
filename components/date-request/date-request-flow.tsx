@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import { InvitationStep } from "./invitation-step"
@@ -9,6 +9,7 @@ import { TimeStep } from "./time-step"
 import { ActivityStep } from "./activity-step"
 import { AnythingElseStep } from "./anything-else-step"
 import { ConfirmationStep } from "./confirmation-step"
+import { getGuestName } from "./plan"
 
 type Step =
   | "invitation"
@@ -29,6 +30,7 @@ export function DateRequestFlow() {
   const searchParams = useSearchParams()
   const id = searchParams.get("id")
 
+  // The name sent with the confirmation email.
   const people: Record<string, string> = {
     h7k2: "Helia",
     s9p4: "Roya",
@@ -38,6 +40,7 @@ export function DateRequestFlow() {
   }
 
   const personName = people[id ?? ""] || "Unknown"
+  const guestName = getGuestName(id)
 
   const [currentStep, setCurrentStep] = useState<Step>("invitation")
 
@@ -48,62 +51,16 @@ export function DateRequestFlow() {
     anythingElse: "",
   })
 
-  const handleAcceptInvitation = () => setCurrentStep("calendar")
+  const update = (changes: Partial<DateDetails>) =>
+    setDateDetails((prev) => ({ ...prev, ...changes }))
 
-  const handleSelectDate = (date: Date) => {
-    setDateDetails((p) => ({ ...p, date }))
-    setCurrentStep("time")
-  }
+  const ticket = { guestName, details: dateDetails }
 
-  const handleSelectTime = (time: string) => {
-    setDateDetails((p) => ({ ...p, time }))
-    setCurrentStep("activity")
-  }
-
-  const handleSelectActivity = (data: {
-    activity: string
-    date?: Date
-    time?: string
-    isSurprise?: boolean
-  }) => {
-    setDateDetails(prev => ({
-      ...prev,
-      activity: data.activity,
-      time: data.time ?? prev.time
-    }))
-
-    setCurrentStep("anythingElse")
-  }
-
-  const handleAnythingElse = (text: string) => {
-    setDateDetails((p) => ({ ...p, anythingElse: text }))
-    setCurrentStep("confirmation")
-  }
-
-  const handleReset = () => {
-    setDateDetails({
-      date: null,
-      time: null,
-      activity: null,
-      anythingElse: "",
-    })
-    setCurrentStep("invitation")
-  }
-  const [showIntro, setShowIntro] = useState(true)
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setShowIntro(false)
-    }, 2500)
-
-    return () => clearTimeout(t)
-  }, [])
   return (
-    <main className="min-h-screen bg-background">
-     
+    <main>
       {currentStep === "invitation" && (
         <InvitationStep
-          onAccept={handleAcceptInvitation}
+          onAccept={() => setCurrentStep("calendar")}
           onReject={() => { }}
           date={dateDetails.date?.toString() ?? ""}
           time={dateDetails.time ?? ""}
@@ -112,35 +69,52 @@ export function DateRequestFlow() {
         />
       )}
 
+      {/* No way back to the invitation from here: opening it sends an email. */}
       {currentStep === "calendar" && (
-        <CalendarStep onSelect={handleSelectDate} onBack={() => setCurrentStep("invitation")} />
+        <CalendarStep
+          {...ticket}
+          onSelect={(date) => {
+            update({ date })
+            setCurrentStep("time")
+          }}
+        />
       )}
 
       {currentStep === "time" && (
-        <TimeStep onSelect={handleSelectTime} onBack={() => setCurrentStep("calendar")} />
+        <TimeStep
+          {...ticket}
+          onSelect={(time) => {
+            update({ time })
+            setCurrentStep("activity")
+          }}
+          onBack={() => setCurrentStep("calendar")}
+        />
       )}
 
       {currentStep === "activity" && (
-        <ActivityStep onSelect={handleSelectActivity} onBack={() => setCurrentStep("time")} />
+        <ActivityStep
+          {...ticket}
+          onSelect={(activity) => {
+            update({ activity })
+            setCurrentStep("anythingElse")
+          }}
+          onBack={() => setCurrentStep("time")}
+        />
       )}
 
       {currentStep === "anythingElse" && (
-        <AnythingElseStep onSubmit={handleAnythingElse} onBack={() => setCurrentStep("activity")} />
+        <AnythingElseStep
+          {...ticket}
+          text={dateDetails.anythingElse}
+          onTextChange={(anythingElse) => update({ anythingElse })}
+          onSubmit={() => setCurrentStep("confirmation")}
+          onBack={() => setCurrentStep("activity")}
+        />
       )}
 
-      {currentStep === "confirmation" &&
-        (
-          <ConfirmationStep
-            userName={personName}
-            details={{
-              date: dateDetails.date,
-              time: dateDetails.time,
-              activity: dateDetails.activity,
-              anythingElse: dateDetails.anythingElse,
-            }}
-            onReset={handleReset}
-          />
-        )}
+      {currentStep === "confirmation" && (
+        <ConfirmationStep userName={personName} guestName={guestName} details={dateDetails} />
+      )}
     </main>
   )
 }

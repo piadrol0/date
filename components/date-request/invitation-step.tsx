@@ -1,15 +1,16 @@
 "use client"
-import { useEffect } from "react"
-import { useMemo, useState, useRef, useCallback } from "react"
-import { Heart } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import Grainient from "@/components/Grainient"
-import SplitText from "@/components/SplitText"
-import SideRays from "../SideRays"
-import emailjs from "@emailjs/browser"
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { useSearchParams } from "next/navigation"
-import Image from "next/image"
+import { Heart } from "lucide-react"
+import emailjs from "@emailjs/browser"
+import { Button } from "@/components/ui/button"
+import CurvedLoop from "@/components/CurvedLoop"
+import ShinyText from "@/components/ShinyText"
+import StarBorder from "@/components/StarBorder"
+import { AnimatedWords } from "./animated-words"
+import { getGuestName } from "./plan"
+
 interface InvitationStepProps {
   onAccept: () => void
   onReject: () => void
@@ -27,10 +28,9 @@ export function InvitationStep({ onAccept, onReject,
   const [noButtonPosition, setNoButtonPosition] = useState({ x: 0, y: 0 })
   const [hoverCount, setHoverCount] = useState(0)
   const [attemptCount, setAttemptCount] = useState(0)
-  const [isGradientLoaded, setIsGradientLoaded] = useState(false)
-  const [animationKey, setAnimationKey] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
   const noButtonRef = useRef<HTMLButtonElement>(null)
+  const yesButtonRef = useRef<HTMLDivElement>(null)
   const searchParams = useSearchParams()
   const startTime = useRef<number>(0)
 
@@ -125,48 +125,9 @@ export function InvitationStep({ onAccept, onReject,
     e2r3: "Nahal",
     a1a2: "Anita",
   }
-  const peopleImages: Record<string, string> = {
-    h7k2: "/Mavis.jpg",
-    s9p4: "/screen3.png",
-    n3x8: "/screen2.png",
-    p5v6: "parmidascreen.png",
-    p1f1: "panizscreen.png",
-    // n2l1: ""
-  }
-  // const personName = people[id || ""] || "Unknown"
-  // useEffect(() => {
-  //   document.title = personName
-  // }, [personName])
   const personName = people[id || ""] || "Unknown"
-  const personImage = peopleImages[id || ""] || "/default.jpg"
-  const [isMobile, setIsMobile] = useState(false)
-
-  useEffect(() => {
-    setIsMobile(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
-  }, [])
-  const [hearts, setHearts] = useState<any[]>([])
-
-  useEffect(() => {
-    setHearts(
-      Array.from({ length: 20 }, (_, i) => ({
-        id: i,
-        left: `${Math.random() * 100}%`,
-        top: `${Math.random() * 100}%`,
-        delay: `${Math.random() * 2}s`,
-        scale: 0.5 + Math.random() * 1.5,
-      }))
-    )
-  }, [])
-  const device = isMobile ? "Mobile" : "Desktop"
-  const [timeOnPage, setTimeOnPage] = useState(0)
+  const guestName = getGuestName(id)
   const hasSentRef = useRef(false)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeOnPage(Date.now() - startTime.current)
-    }, 1000)
-
-    return () => clearInterval(interval)
-  }, [])
 
   useEffect(() => {
     if (hasSentRef.current) return
@@ -195,11 +156,7 @@ export function InvitationStep({ onAccept, onReject,
     sendEmail(payload)
   }, [])
   useEffect(() => {
-    document.title = personName
-  }, [personName])
-
-  useEffect(() => {
-    document.title = personName
+    document.title = guestName ?? "دعوت‌نامه"
 
     let favicon =
       document.querySelector("link[rel='icon']") as HTMLLinkElement | null
@@ -215,14 +172,13 @@ export function InvitationStep({ onAccept, onReject,
       s9p4: "/icon-dark-32x32.png",
       n3x8: "/icon-dark-32x32.png",
       p5v6: "/parmida.jpeg",
-      p1f1: "/paniz.jpeg",
     }
 
-    favicon.href = icons[id || ""] || "/favicon.ico"
-  }, [personName, id])
+    favicon.href = icons[id || ""] || "/heart.svg"
+  }, [guestName, id])
   const messages = [
-    `?${personName}, Want to go on a date with me `,
-    ` الان مطمئنی؟`,
+    "Want to go on a date with me?",
+    "الان مطمئنی؟",
     "مطمئنی؟",
     "کاملا مطمئنی؟",
     "چقد سختی اه",
@@ -234,17 +190,22 @@ export function InvitationStep({ onAccept, onReject,
     "وااااااااااا"
   ]
 
-  // const hearts = useMemo(
-  //   () =>
-  //     Array.from({ length: 20 }, (_, i) => ({
-  //       id: i,
-  //       left: `${Math.random() * 100}%`,
-  //       top: `${Math.random() * 100}%`,
-  //       delay: `${Math.random() * 2}s`,
-  //       scale: 0.5 + Math.random() * 1.5,
-  //     })),
-  //   []
-  // )
+  // Picked after mounting so the server and browser render the same markup.
+  const [hearts, setHearts] = useState<{ id: number; style: CSSProperties }[]>([])
+
+  useEffect(() => {
+    setHearts(
+      Array.from({ length: 14 }, (_, i) => ({
+        id: i,
+        style: {
+          left: `${Math.random() * 100}%`,
+          width: 12 + Math.random() * 26,
+          animationDuration: `${9 + Math.random() * 9}s`,
+          animationDelay: `${-Math.random() * 18}s`,
+        },
+      }))
+    )
+  }, [])
 
   const moveButton = useCallback(() => {
     if (!containerRef.current || !noButtonRef.current) return
@@ -252,125 +213,115 @@ export function InvitationStep({ onAccept, onReject,
       setFirstInteraction("hover_no_button")
     }
 
-    const container = containerRef.current.getBoundingClientRect()
-    const button = noButtonRef.current.getBoundingClientRect()
+    // Hop to a spot inside the screen that is clear of the yes button and
+    // noticeably far from where the button is now.
+    const button = noButtonRef.current
+    const margin = 16
+    const maxLeft = containerRef.current.clientWidth - button.offsetWidth - margin
+    const maxTop = containerRef.current.clientHeight - button.offsetHeight - margin
+    const current = button.getBoundingClientRect()
+    const box = containerRef.current.getBoundingClientRect()
+    const yes = yesButtonRef.current?.getBoundingClientRect()
 
-    const maxX = container.width - button.width - 20
-    const maxY = container.height - button.height - 20
+    let left = margin
+    let top = margin
+    for (let i = 0; i < 20; i++) {
+      left = margin + Math.random() * Math.max(0, maxLeft - margin)
+      top = margin + Math.random() * Math.max(0, maxTop - margin)
 
-    const newX = Math.random() * maxX - maxX / 2
-    const newY = Math.random() * maxY - maxY / 2
+      const x = left + box.left
+      const y = top + box.top
+      const isFar = Math.hypot(x - current.left, y - current.top) > 140
+      const coversYes =
+        yes &&
+        x < yes.right + margin &&
+        x + button.offsetWidth > yes.left - margin &&
+        y < yes.bottom + margin &&
+        y + button.offsetHeight > yes.top - margin
+      if (isFar && !coversYes) break
+    }
 
-    setNoButtonPosition({ x: newX, y: newY })
+    setNoButtonPosition({ x: left - button.offsetLeft, y: top - button.offsetTop })
     setHoverCount((prev) => Math.min(prev + 1, messages.length - 1))
     setAttemptCount((prev) => prev + 1)
   }, [messages.length])
-  const [showIntro, setShowIntro] = useState(true)
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setShowIntro(false)
-    }, 2500)
+  const isQuestion = hoverCount === 0
 
-    return () => clearTimeout(t)
-  }, [])
   return (
     <div
       ref={containerRef}
-      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4"
+      dir="ltr"
+      className="relative isolate flex min-h-dvh flex-col justify-center overflow-hidden px-6 pt-10 pb-36 sm:px-12 sm:pb-44 lg:px-24"
     >
-      {/* Gradient Background */}
-      <div className="absolute inset-0 z-0">
-        <Grainient
-          className="w-full h-full"
-          color1="#ff0077"
-          color2="#8b4e7d"
-          color3="#9000b9"
-          timeSpeed={0.25}
-          colorBalance={0}
-          warpStrength={1}
-          warpFrequency={5}
-          warpSpeed={2}
-          warpAmplitude={50}
-          blendAngle={0}
-          blendSoftness={0.05}
-          rotationAmount={0}
-          noiseScale={2}
-          grainAmount={0.1}
-          grainScale={2}
-          grainAnimated={false}
-          contrast={1.5}
-          gamma={1}
-          saturation={1}
-          centerX={0}
-          centerY={0}
-          zoom={0.9}
-          onLoad={() => setIsGradientLoaded(true)}
-        />
-      </div>
+      <Heart
+        aria-hidden
+        strokeWidth={0}
+        className="heartbeat absolute -right-[14vmin] -bottom-[12vmin] -z-10 size-[85vmin] fill-[#e4244f]"
+      />
 
-      {/* Side rays overlay */}
-      <div className="absolute inset-0 z-10 pointer-events-none">
-        <SideRays
-          speed={2.5}
-          rayColor1="#96c8ff"
-          rayColor2="#96c8ff"
-          intensity={2.4}
-          spread={2}
-          origin="top-right"
-          tilt={10}
-          saturation={1.4}
-          blend={0.75}
-          falloff={1.8}
-          opacity={0.9}
-        />
-      </div>
-
-      {/* Floating hearts background */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden z-15">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         {hearts.map((heart) => (
           <Heart
             key={heart.id}
-            className="absolute animate-pulse text-primary/20 "
-            style={{
-              left: heart.left,
-              top: heart.top,
-              animationDelay: heart.delay,
-              transform: `scale(${heart.scale})`,
-            }}
+            strokeWidth={0}
+            className="floating-heart absolute bottom-0 fill-[#ff8fa3]"
+            style={heart.style}
           />
         ))}
       </div>
 
-      <div className="relative z-10 flex flex-col items-center gap-8">
-        <div className="animate-bounce">
-          <Heart className="h-20 w-20 fill-rose-800 text-rose-800" />
-        </div>
-
-        <h1 className="text-center text-3xl font-bold text-white md:text-5xl">
-          {messages[hoverCount]}
-        </h1>
-
-        <SplitText
-          key={animationKey}
-          text="A simple question, but an important one ✨"
-          className="max-w-md text-center text-white"
-          tag="p"
-          splitType="words"
-          from={{ opacity: 0, y: 40 }}
-          to={{ opacity: 1, y: 0 }}
-          ease="power3.out"
-          textAlign="center"
-          duration={0.8}
-          delay={50}
-          onLetterAnimationComplete={() => {
-            setTimeout(() => setAnimationKey(prev => prev + 1), 5000)
-          }}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-4 -z-10 sm:bottom-0">
+        <CurvedLoop
+          marqueeText="Say yes"
+          separator="♥"
+          color="#c8da92"
+          separatorColor="#ffffff"
+          className="font-display"
+          fontWeight={400}
+          fontSize={88}
+          speed={1.2}
+          shape="wave"
+          curveAmount={120}
+          interactive={false}
         />
+      </div>
 
+      {/* Room for the whole question, so the buttons stay put when the message changes. */}
+      <h1
+        aria-live="polite"
+        className="flex min-h-[4lh] max-w-[8em] flex-col items-start justify-center font-display text-[clamp(2.75rem,min(10vw,14vh),6.75rem)] leading-[1.08] text-white sm:min-h-[3lh]"
+      >
+        {isQuestion && guestName && (
+          <span className="text-accent">
+            <AnimatedWords dir="ltr" text={`${guestName},`} />
+          </span>
+        )}
+        <AnimatedWords
+          dir={isQuestion ? "ltr" : "rtl"}
+          text={messages[hoverCount]}
+        />
+      </h1>
 
-        <div className="flex flex-col items-center gap-6 sm:flex-row">
-          <Button
+      <p className="mt-4 text-base sm:text-xl">
+        <ShinyText
+          text="A simple question, but an important one"
+          color="#ffc9d1"
+          shineColor="#ffffff"
+          speed={2.5}
+          delay={1}
+        />{" "}
+        ✨
+      </p>
+
+      <div className="mt-8 flex gap-5">
+        {/* Every dodge of the no button makes this one a little bigger. */}
+        <div
+          ref={yesButtonRef}
+          className="origin-left transition-transform duration-300"
+          style={{ transform: `scale(${1 + hoverCount * 0.04})` }}
+        >
+          <StarBorder
             onClick={() => {
               const updated = { ...clickCount, yes: clickCount.yes + 1 }
 
@@ -380,56 +331,43 @@ export function InvitationStep({ onAccept, onReject,
 
               onAccept()
             }}
-            size="lg"
-            className="min-w-35 bg-primary text-lg text-primary-foreground shadow-lg transition-all hover:scale-105 hover:bg-primary/90 hover:shadow-xl"
+            backgroundColor="#c8da92"
+            textColor="#3b0716"
+            borderColor="#eaf4cb"
+            color="#ffffff"
+            trailColor="#ff5d78"
+            thickness={3}
+            radius={14}
+            stars={2}
+            glow={1}
+            sparkle
+            duration={4}
+            className="h-14 min-w-32 font-display text-2xl font-normal"
           >
             YES
-          </Button>
-
-          <Button
-            ref={noButtonRef}
-            variant="outline"
-            size="lg"
-            className="min-w-35 border-2 border-border text-lg transition-all duration-300"
-            style={{
-              transform: `translate(${noButtonPosition.x}px, ${noButtonPosition.y}px)`,
-            }}
-            onMouseEnter={moveButton}
-            onTouchStart={moveButton}
-            onClick={() => {
-              const updated = { ...clickCount, no: clickCount.no + 1 }
-
-              setClickCount(updated)
-
-              sendFinalData("no", updated)
-            }}
-          >
-            NO
-          </Button>
+          </StarBorder>
         </div>
+
+        <Button
+          ref={noButtonRef}
+          variant="outline"
+          className="z-10 h-14 min-w-32 rounded-[14px] border-2 border-white/80 bg-background font-display text-2xl font-normal text-white duration-300 hover:bg-background hover:text-white focus-visible:ring-white"
+          style={{
+            transform: `translate(${noButtonPosition.x}px, ${noButtonPosition.y}px)`,
+          }}
+          onMouseEnter={moveButton}
+          onTouchStart={moveButton}
+          onClick={() => {
+            const updated = { ...clickCount, no: clickCount.no + 1 }
+
+            setClickCount(updated)
+
+            sendFinalData("no", updated)
+          }}
+        >
+          NO
+        </Button>
       </div>
-
-      {!isGradientLoaded && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/70 text-white">
-          <Spinner className="size-8" />
-          <div className="text-center text-lg font-medium">
-            {personName} یکم صبر کن
-          </div>
-        </div>
-      )}
-      {/* {showIntro && (
-        <div className="absolute inset-0 z-50 flex flex-col gap-5 items-center justify-center bg-black/90 text-white text-2xl font-bold">
-          تب مرورگرو چک کردی؟ 👀
-          <Image
-            src={personImage}
-            alt={personName}
-            width={250}
-            height={250}
-            className="rounded-xl object-cover"
-          />
-        </div>
-
-      )} */}
     </div>
   )
 }
