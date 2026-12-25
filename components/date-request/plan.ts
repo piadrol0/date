@@ -16,6 +16,7 @@ const people: Record<string, string> = {
   a2f8: "Asal",
   e2r3: "Nahal",
   a1a2: "Anita",
+  m9i2:"nillin",
 }
 
 export const guestIds = Object.keys(people)
