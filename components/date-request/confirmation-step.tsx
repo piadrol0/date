@@ -7,7 +7,7 @@ import TearTicket from "@/components/react-bits/TearTicket"
 import { Button } from "@/components/ui/button"
 import { gregorianToJalali } from "@/lib/utils"
 import { getScene } from "@/lib/surprise"
-import { activityLabels, describeDate, getPlace, toPersianDigits } from "./plan"
+import { activityLabels, describeDate, toPersianDigits } from "./plan"
 import { Celebration } from "./celebration"
 import { Question } from "./question"
 
@@ -78,7 +78,6 @@ export function ConfirmationStep({
   }, [send])
 
   const scene = getScene(details.activity ?? "")
-  const place = details.activity ? getPlace(details.activity, details.time) : null
 
   const audioRef = useRef<HTMLAudioElement>(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -172,7 +171,6 @@ export function ConfirmationStep({
                 <p className="text-lg font-bold">ساعت {toPersianDigits(details.time)}</p>
               )}
               {plan && <p className="font-semibold">{plan}</p>}
-              {place && <p className="text-sm text-muted-foreground">{place}</p>}
             </div>
           </div>
         </TearTicket>

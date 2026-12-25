@@ -93,30 +93,6 @@ export const activityLabels: Record<string, string> = {
   bowling: "بیلیارد",
 }
 
-/** The place we have in mind for an activity at the chosen hour. */
-export const getPlace = (activity: string, time: string | null) => {
-  const hour = time ? parseInt(time) : tehranNow().getHours()
-  const isNight = hour >= 18
-  const isMorning = hour < 12
-
-  switch (activity) {
-    case "restaurant":
-      return isNight ? "شام نیاوران" : "ناهار قیطریه"
-    case "cafe":
-      return isMorning ? "ویونا اندرزگو" : "ربلان قیطریه"
-    case "park":
-      return isNight ? "پارک قیطریه" : "بوستان نیاوران"
-    case "movie":
-      return isNight ? "کوروش" : "ملت"
-    case "museum":
-      return "گالری دستان"
-    case "bowling":
-      return "بام ولنجک"
-    default:
-      return null
-  }
-}
-
 export type PlanDetails = {
   date: Date | null
   time: string | null
