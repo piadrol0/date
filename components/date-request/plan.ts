@@ -121,14 +121,3 @@ export type PlanDetails = {
   time: string | null
   activity: string | null
 }
-
-/** What has been picked so far, e.g. «دوشنبه ۷ دی، ساعت ۲۱:۰۰». */
-export const summarize = ({ date, time }: PlanDetails) => {
-  const parts: string[] = []
-  if (date) {
-    const { weekday, day, month } = describeDate(date)
-    parts.push(`${weekday} ${day} ${month}`)
-  }
-  if (time) parts.push(`ساعت ${toPersianDigits(time)}`)
-  return parts.join("، ")
-}

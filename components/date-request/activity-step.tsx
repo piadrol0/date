@@ -1,9 +1,7 @@
 "use client"
 
-import type { ReactNode } from "react"
-import { Cat, Clapperboard, Coffee, Gift, Palette, TreePine, Utensils } from "lucide-react"
-import GlassIcons from "@/components/react-bits/GlassIcons"
-import { useIsMobile } from "@/hooks/use-mobile"
+import { cn } from "@/lib/utils"
+import { ActivityIcon, activityIcons, SURPRISE } from "./activities"
 import { activityLabels } from "./plan"
 import { Question } from "./question"
 
@@ -12,56 +10,33 @@ interface ActivityStepProps {
   onSelect: (activity: string) => void
 }
 
-const SURPRISE = "surprise"
 const surprisePool = ["cafe", "restaurant", "park", "movie", "bowling", "museum"]
 
-const EightBall = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-    <circle cx="12" cy="12" r="10" />
-    <circle cx="12" cy="9.700" r="2.200" />
-    <circle cx="12" cy="14.600" r="2.700" />
-  </svg>
-)
-
-const options: { value: string; icon: ReactNode; from: string; to: string }[] = [
-  { value: "restaurant", icon: <Utensils />, from: "#ffd27a", to: "#ff9a3d" },
-  { value: "cafe", icon: <Coffee />, from: "#ffb27a", to: "#ff6f3d" },
-  { value: "park", icon: <TreePine />, from: "#7fe8c4", to: "#12b48c" },
-  { value: "museum", icon: <Palette />, from: "#7be3ea", to: "#129fb8" },
-  { value: "cat", icon: <Cat />, from: "#ffa08f", to: "#ee4f52" },
-  { value: "movie", icon: <Clapperboard />, from: "#8cc0ff", to: "#2a78f0" },
-  { value: "bowling", icon: <EightBall />, from: "#a3b0ff", to: "#4a5cf0" },
-  { value: SURPRISE, icon: <Gift />, from: "#ffe08a", to: "#f5ae2a" },
-]
-
 export function ActivityStep({ activity, onSelect }: ActivityStepProps) {
-  const isMobile = useIsMobile()
-
   return (
     <Question title="چیکار کنیم؟" description="یکی رو بزن، جاش رو خودم پیدا می‌کنم.">
-      <GlassIcons
-        size={isMobile ? 60 : 84}
-        gap={isMobile ? 20 : 30}
-        columns={4}
-        labels="always"
-        iconColor="#ffffff"
-        className="pt-2 pb-8"
-        items={options.map(({ value, icon, from, to }) => {
-          const label = activityLabels[value] ?? "سورپرایز"
-          return {
-            id: value,
-            icon,
-            label: value === activity ? `✓ ${label}` : label,
-            color: `linear-gradient(135deg, ${from}, ${to})`,
-            onClick: () =>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {Object.keys(activityIcons).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() =>
               onSelect(
                 value === SURPRISE
                   ? surprisePool[Math.floor(Math.random() * surprisePool.length)]
                   : value
-              ),
-          }
-        })}
-      />
+              )
+            }
+            className={cn(
+              "flex items-center gap-3 rounded-xl border bg-white p-3 text-start font-semibold outline-none transition-[border-color,box-shadow,scale] duration-200 hover:border-primary/50 hover:shadow-[0_10px_24px_-12px_rgb(120_20_70/0.35)] focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.97]",
+              value === activity && "border-primary"
+            )}
+          >
+            <ActivityIcon activity={value} />
+            {activityLabels[value] ?? "سورپرایز"}
+          </button>
+        ))}
+      </div>
     </Question>
   )
 }

@@ -23,6 +23,8 @@ export interface TearTicketProps {
   scrim?: boolean;
   imageRadius?: number;
   orientation?: TearTicketOrientation;
+  /** Which side a horizontal ticket's stub is on. */
+  stubSide?: 'left' | 'right';
   torn?: boolean;
   defaultTorn?: boolean;
   onTear?: () => void;
@@ -213,6 +215,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
   scrim = true,
   imageRadius = 8,
   orientation = 'horizontal',
+  stubSide = 'right',
   torn,
   defaultTorn = false,
   onTear,
@@ -257,6 +260,8 @@ const TearTicket: React.FC<TearTicketProps> = ({
   const stubRef = useRef<HTMLDivElement>(null);
   const fibres = useRef<(SVGPathElement | null)[]>([]);
   const vertical = orientation === 'vertical';
+  // A left stub is the same ticket seen in a mirror, with its contents turned back.
+  const mirrored = !vertical && stubSide === 'left';
   const geo = useMemo(
     () => buildGeometry(width, height, stubSize, radius, holes, holeSize, notch, roughness, vertical),
     [width, height, stubSize, radius, holes, holeSize, notch, roughness, vertical]
@@ -538,7 +543,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
   const local = (e: PointerEvent<HTMLDivElement>): Point => {
     const r = stageRef.current!.getBoundingClientRect();
     const k = r.width / width || 1;
-    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+    return { x: (mirrored ? r.right - e.clientX : e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
   };
   const tearNow = () => {
     const s = sim.current;
@@ -654,7 +659,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
       const el = rootRef.current;
       if (!el || e.pointerType === 'touch' || sim.current.id !== null) return;
       const r = el.getBoundingClientRect();
-      const dx = e.clientX - r.left - r.width / 2;
+      const dx = (e.clientX - r.left - r.width / 2) * (mirrored ? -1 : 1);
       const dy = e.clientY - r.top - r.height / 2;
       const distance = Math.hypot(Math.max(0, Math.abs(dx) - r.width / 2), Math.max(0, Math.abs(dy) - r.height / 2));
       const proximity = 1 - clamp(distance / Math.max(1, tiltReach), 0, 1);
@@ -670,7 +675,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
       document.removeEventListener('pointerleave', reset);
       window.removeEventListener('blur', reset);
     };
-  }, [tilt, reduce, disabled, tiltMax, tiltReach, tiltX, tiltY]);
+  }, [mirrored, tilt, reduce, disabled, tiltMax, tiltReach, tiltX, tiltY]);
 
   return (
     <div
@@ -699,7 +704,8 @@ const TearTicket: React.FC<TearTicketProps> = ({
           '--tt-span': ART_SPAN,
           '--tt-art-radius': `${imageRadius}px`,
           '--tt-fit': fit,
-          height: `${height * fit}px`
+          height: `${height * fit}px`,
+          transform: mirrored ? 'scaleX(-1)' : undefined
         } as CSSProperties
       }
     >
@@ -743,7 +749,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
                 className="absolute inset-y-0 left-0 [width:calc(var(--tt-w)_-_var(--tt-stub))] [transition:opacity_500ms_ease] group-data-[used]:opacity-100 group-data-[instant]:[transition-duration:0ms] group-data-[orientation=vertical]:bottom-auto group-data-[orientation=vertical]:w-full group-data-[orientation=vertical]:[height:calc(var(--tt-h)_-_var(--tt-stub))]"
                 style={reduce ? undefined : { transform: ink }}
               >
-                {children}
+                {mirrored ? <div className="h-full -scale-x-100">{children}</div> : children}
               </motion.div>
             </div>
           </div>
@@ -796,7 +802,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
               style={{ clipPath: `path('${geo.stub}')` }}
             >
               <div className="absolute inset-y-0 right-0 [width:var(--tt-stub)] group-data-[orientation=vertical]:top-auto group-data-[orientation=vertical]:left-0 group-data-[orientation=vertical]:w-auto group-data-[orientation=vertical]:[height:var(--tt-stub)]">
-                {stub}
+                {mirrored ? <div className="h-full -scale-x-100">{stub}</div> : stub}
               </div>
             </div>
           </div>

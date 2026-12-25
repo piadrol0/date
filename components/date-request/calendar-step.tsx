@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import JellyRadio from "@/components/react-bits/JellyRadio"
+import { ChoiceGrid } from "./choice-grid"
 import { describeDate, tehranNow } from "./plan"
 import { Question } from "./question"
 
@@ -31,30 +31,20 @@ export function CalendarStep({ date, onSelect }: CalendarStepProps) {
 
   return (
     <Question title="کدوم روز؟" description="هر روزی که راحتی.">
-      <JellyRadio
-        ariaLabel="روز قرار"
+      <ChoiceGrid
+        label="روز قرار"
         value={String(picked.getTime())}
         onChange={(value) => setPicked(new Date(Number(value)))}
-        chipColor="rgb(255 255 255 / 0.1)"
-        activeColor="#ffc58a"
-        textColor="#fff6e6"
-        activeTextColor="#07172e"
-        size="lg"
-        gap={10}
-        radius={24}
-        swell={0.1}
-        barge={4}
-        className="grid! w-full grid-cols-4 px-0! [--jr-h:5.25rem]! [&_button]:w-full [&_button>span]:w-full [&_button>span]:px-0! [&_button:focus-visible>span]:ring-3 [&_button:focus-visible>span]:ring-ring"
-        items={days.map((option, i) => {
+        options={days.map((option, i) => {
           const { weekday, day } = describeDate(option)
           return {
             value: String(option.getTime()),
             label: (
-              <span className="flex flex-col items-center gap-2">
-                <span className="text-[0.8125rem] sm:text-base">
+              <span className="flex flex-col items-center gap-1.5 py-3">
+                <span className="text-[0.8125rem] sm:text-sm">
                   {i === 0 ? "امروز" : i === 1 ? "فردا" : weekday}
                 </span>
-                <span className="display-fa text-[1.75rem] leading-none">{day}</span>
+                <span className="display-fa text-2xl leading-none">{day}</span>
               </span>
             ),
           }

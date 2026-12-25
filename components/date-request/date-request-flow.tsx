@@ -2,11 +2,11 @@
 
 import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
-import { AnimatePresence, motion, MotionConfig } from "motion/react"
+import { AnimatePresence, MotionConfig } from "motion/react"
 
 import { Button } from "@/components/ui/button"
-import { SilkBackdrop } from "@/components/SilkBackdrop"
-import SignalOrb, { type SignalOrbProps } from "@/components/react-bits/SignalOrb"
+import { GradientBlob } from "@/components/GradientBlob"
+import SignalOrb from "@/components/react-bits/SignalOrb"
 import { cn } from "@/lib/utils"
 import { InvitationStep } from "./invitation-step"
 import { CalendarStep } from "./calendar-step"
@@ -14,8 +14,10 @@ import { TimeStep } from "./time-step"
 import { ActivityStep } from "./activity-step"
 import { AnythingElseStep } from "./anything-else-step"
 import { ConfirmationStep } from "./confirmation-step"
-import { activityLabels, summarize } from "./plan"
 import { useGuest } from "./use-guest"
+import { StepFrame } from "./step-frame"
+import { StepTracker } from "./step-tracker"
+import { FloatingHearts } from "./floating-hearts"
 
 type Step =
   | "invitation"
@@ -24,8 +26,6 @@ type Step =
   | "activity"
   | "anythingElse"
   | "confirmation"
-
-export type OrbState = NonNullable<SignalOrbProps["state"]>
 
 type DateDetails = {
   date: Date | null
@@ -61,9 +61,6 @@ export function DateRequestFlow() {
   const update = (changes: Partial<DateDetails>) =>
     setDateDetails((prev) => ({ ...prev, ...changes }))
 
-  // Calm and glowing, except while the answer is being sent.
-  const [orbState, setOrbState] = useState<OrbState>("listening")
-
   const stepIndex = steps.indexOf(currentStep)
   const isDone = currentStep === "confirmation"
   // The invitation can't be reopened: opening it sends an email.
@@ -72,18 +69,18 @@ export function DateRequestFlow() {
 
   return (
     <MotionConfig reducedMotion="user">
-        <main className="relative isolate flex min-h-dvh items-center justify-center overflow-x-clip px-3 py-4 sm:p-8">
-          <SilkBackdrop />
+        <main className="relative isolate flex min-h-dvh flex-col items-center overflow-clip px-3 py-4 sm:p-8">
+          <GradientBlob />
+          <div aria-hidden className="grid-lines fixed inset-0 -z-1" />
+          <AnimatePresence>{currentStep === "invitation" && <FloatingHearts />}</AnimatePresence>
           <div
             className={cn(
-              "w-full",
-              currentStep === "invitation"
-                ? "max-w-4xl pb-[14svh]"
-                : "max-w-xl rounded-[2.5rem] border border-white/20 bg-[#07172e]/90 px-5 pt-5 pb-8 shadow-[0_40px_100px_-20px_rgb(2_10_26/0.8)] backdrop-blur-xl sm:px-10 sm:pt-7 sm:pb-10"
+              "my-auto w-full max-w-lg rounded-[1.25rem] border border-white/70 bg-card px-5 pb-6 shadow-[0_1px_2px_rgb(120_20_70/0.05),0_30px_60px_-20px_rgb(110_10_60/0.4)] sm:px-8 sm:pb-8",
+              currentStep === "invitation" ? "pt-6" : "pt-4 sm:pt-6"
             )}
           >
             {currentStep !== "invitation" && (
-              <div dir="ltr" className="mb-5 flex h-10 items-center gap-3">
+              <div dir="ltr" className="mb-3 flex h-10 items-center gap-3">
                 {canGoBack && (
                   <Button
                     variant="soft"
@@ -95,70 +92,32 @@ export function DateRequestFlow() {
                     <ArrowLeft />
                   </Button>
                 )}
-                <div
-                  role="progressbar"
-                  aria-label="مرحله"
-                  aria-valuemin={1}
-                  aria-valuemax={steps.length}
-                  aria-valuenow={stepIndex + 1}
-                  className="h-1 flex-1 overflow-hidden rounded-full bg-white/15"
-                >
-                  <motion.div
-                    initial={false}
-                    animate={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }}
-                    transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
-                    className="h-full rounded-full bg-[linear-gradient(90deg,#ffdc9c,#ff8a5c,#2fc9b8)]"
-                  />
-                </div>
-                {guestName && (
-                  <p dir="rtl" className="max-w-[55%] truncate font-semibold text-primary">
-                    برای <bdi>{guestName}</bdi>
-                  </p>
-                )}
+                <StepTracker current={stepIndex - 1} />
               </div>
             )}
 
             <div
               aria-hidden
-              className={cn(
-                "mx-auto transition-[width] duration-500",
-                currentStep === "invitation" ? "mb-5 w-[clamp(7rem,23svh,12.5rem)]" : "mb-4 w-20"
-              )}
+              className={cn("mx-auto mb-3", currentStep === "invitation" ? "w-36" : "w-20")}
             >
               <SignalOrb
-                state={orbState}
-                size={240}
-                color="#ff6a35"
-                highlight="#ffe0a0"
-                intensity={1.25}
+                state="listening"
+                shape="heart"
+                size={144}
+                color="#ff4f98"
+                highlight="#ffd9ea"
+                intensity={1.8}
                 speed={0.7}
-                sensitivity={0.15}
+                sensitivity={0.3}
                 followPointer={false}
                 className="w-full! motion-safe:animate-float"
               />
             </div>
 
           <AnimatePresence mode="wait" initial={false}>
-            {/* Can't be clicked until it has faded in, so a double tap doesn't answer twice. */}
-            <motion.div
-              key={currentStep}
-              initial={{ opacity: 0, pointerEvents: "none" }}
-              animate={{
-                opacity: 1,
-                transition: { duration: 0.3 },
-                transitionEnd: { pointerEvents: "auto" },
-              }}
-              exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            >
+            <StepFrame key={currentStep}>
               {currentStep === "invitation" && (
-                <InvitationStep
-                  onAccept={() => setCurrentStep("calendar")}
-                  onReject={() => { }}
-                  date={dateDetails.date?.toString() ?? ""}
-                  time={dateDetails.time ?? ""}
-                  activity={dateDetails.activity ?? ""}
-                  anythingElse={dateDetails.anythingElse}
-                />
+                <InvitationStep onAccept={() => setCurrentStep("calendar")} />
               )}
 
               {currentStep === "calendar" && (
@@ -195,12 +154,7 @@ export function DateRequestFlow() {
 
               {currentStep === "anythingElse" && (
                 <AnythingElseStep
-                  summary={[
-                    summarize(dateDetails),
-                    dateDetails.activity && activityLabels[dateDetails.activity],
-                  ]
-                    .filter(Boolean)
-                    .join("، ")}
+                  details={dateDetails}
                   text={dateDetails.anythingElse}
                   onTextChange={(anythingElse) => update({ anythingElse })}
                   onSubmit={() => setCurrentStep("confirmation")}
@@ -210,14 +164,33 @@ export function DateRequestFlow() {
               {currentStep === "confirmation" && (
                 <ConfirmationStep
                   userName={personName}
-                  guestName={guestName}
                   details={dateDetails}
-                  onOrbChange={setOrbState}
                 />
               )}
-            </motion.div>
+            </StepFrame>
           </AnimatePresence>
           </div>
+
+          {/* On the invitation only, like the guest's name. */}
+          {currentStep === "invitation" && (
+            <footer dir="ltr" className="pt-4 text-center text-xs leading-5 text-balance sm:text-sm">
+              Exclusively designed and developed for you by{" "}
+              <a
+                href="https://ravand.dev"
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold underline decoration-primary decoration-2 underline-offset-4"
+              >
+                ravand.dev/Arya
+              </a>
+              {guestName && (
+                <>
+                  {" "}
+                  for <bdi className="font-bold">{guestName}</bdi>
+                </>
+              )}
+            </footer>
+          )}
         </main>
     </MotionConfig>
   )

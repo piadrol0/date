@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Vazirmatn, Young_Serif } from 'next/font/google'
+import { Vazirmatn } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
@@ -8,15 +8,8 @@ const vazirmatn = Vazirmatn({
   variable: '--font-vazirmatn',
 })
 
-// English headings. Its even strokes stay readable on the silk.
-const youngSerif = Young_Serif({
-  weight: '400',
-  subsets: ['latin'],
-  variable: '--font-young-serif',
-})
-
 export const metadata: Metadata = {
-  title: 'دعوت‌نامه',
+  title: 'Want to go on a date with me?',
   description: 'A romantic date invitation',
   icons: {
     icon: '/flower.svg',
@@ -25,7 +18,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#07172e',
+  themeColor: '#f9c6de',
   viewportFit: 'cover',
 }
 
@@ -38,7 +31,7 @@ export default function RootLayout({
     <html
       lang="fa"
       dir="rtl"
-      className={`${vazirmatn.variable} ${youngSerif.variable}`}
+      className={vazirmatn.variable}
     >
       <body className="font-sans antialiased">
         {children}

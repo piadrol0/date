@@ -4,25 +4,25 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #07172e;
-  --foreground: #fff6e6;
-  --card: #0c2342;
-  --card-foreground: #fff6e6;
-  --popover: #0c2342;
-  --popover-foreground: #fff6e6;
-  --primary: #ffa877;
-  --primary-foreground: #07172e;
-  --secondary: #12345a;
-  --secondary-foreground: #fff6e6;
-  --muted: #12345a;
-  --muted-foreground: #d3e3f2;
-  --accent: #18436f;
-  --accent-foreground: #fff6e6;
+  --background: #f9c6de;
+  --foreground: #2b0a1f;
+  --card: #fff2f8;
+  --card-foreground: #2b0a1f;
+  --popover: #ffffff;
+  --popover-foreground: #2b0a1f;
+  --primary: #c81e6e;
+  --primary-foreground: #ffffff;
+  --secondary: #fbd9e8;
+  --secondary-foreground: #2b0a1f;
+  --muted: #fbd9e8;
+  --muted-foreground: #643650;
+  --accent: #f8c8de;
+  --accent-foreground: #2b0a1f;
   --destructive: oklch(0.55 0.2 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: #2b5580;
-  --input: #386796;
-  --ring: #ffe2b0;
+  --border: #eebad2;
+  --input: #d58fb1;
+  --ring: #c81e6e;
   --chart-1: oklch(0.65 0.2 350);
   --chart-2: oklch(0.75 0.15 350);
   --chart-3: oklch(0.55 0.18 350);
@@ -76,7 +76,6 @@
 
 @theme inline {
   --font-sans: var(--font-vazirmatn), system-ui, sans-serif;
-  --font-display: var(--font-young-serif), var(--font-vazirmatn), serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -131,32 +130,52 @@
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(135deg, #0b4f5c 0%, #0a2c55 50%, #141f63 100%);
+    background: linear-gradient(135deg, #f79ac6 0%, #f9c6de 50%, #d5bdf5 100%);
   }
   button:not(:disabled) {
     cursor: pointer;
   }
   ::selection {
-    background: #ff8a5c;
+    background: #c81e6e;
     color: #fff;
   }
 }
 
-/* Headings: Young Serif in English, bold Vazirmatn in Persian. */
+/* Headings: heavy Vazirmatn, set tighter in English. */
 @utility display {
-  font-family: var(--font-young-serif), serif;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
 @utility display-fa {
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0;
 }
 
-/* The orb's slow drift. It eases to a stop at both ends, so it never jerks or jumps. */
+/* Faint paper lines over the background, fading out towards the edges. */
+@utility grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.28) 1px, transparent 1px);
+  background-size: 72px 72px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%);
+}
+
+/* The slow drift. It eases to a stop at both ends, so it never jerks or jumps. */
 @theme {
   --animate-float: float 4s ease-in-out infinite alternate;
+  --animate-nudge: nudge 0.9s ease-in-out infinite alternate;
+
+  /* Shows which way to pull the ticket. */
+  @keyframes nudge {
+    from {
+      transform: translateX(3px);
+    }
+    to {
+      transform: translateX(-5px);
+    }
+  }
 
   @keyframes float {
     from {
