@@ -2,143 +2,78 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import emailjs from "@emailjs/browser"
-import Magnet from "@/components/react-bits/Magnet"
-import StarBorder from "@/components/react-bits/StarBorder"
+import { Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useGuest } from "./use-guest"
 
-interface InvitationStepProps {
-  onAccept: () => void
-  onReject: () => void
-  date: string
-  time: string
-  activity: string
-  anythingElse: string
+const OPENED_KEY = "invitation-opened"
+
+const messages = [
+  "Want to go on a date with me?",
+  "الان مطمئنی؟",
+  "مطمئنی؟",
+  "کاملا مطمئنی؟",
+  "چقد سختی اه",
+  "بزن آره دیگه",
+  "فکر کنم دیگه باید قبول کنی",
+  "وا",
+  "واا",
+  "وااا",
+  "وااااااااااا",
+]
+
+/** Tells us the link was opened. Once per visit, so refreshing doesn't send it again. */
+const reportOpened = async (id: string | null, personName: string) => {
+  const key = `${OPENED_KEY}:${id ?? ""}`
+  try {
+    if (sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, "1")
+  } catch {
+    // Storage can be switched off; the email still matters more.
+  }
+
+  try {
+    await emailjs.send(
+      "service_mln5ozs",
+      "template_d2060zs",
+      {
+        event: "site_opened",
+        personName,
+        id,
+        page: window.location.href,
+        device: JSON.stringify({
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          language: navigator.language,
+          screen: `${window.screen.width}x${window.screen.height}`,
+          mobile: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),
+        }),
+      },
+      { publicKey: "eI8XC4_hCdTBm5ivO" }
+    )
+  } catch (err) {
+    console.error(err)
+  }
 }
 
-export function InvitationStep({ onAccept, onReject,
-  date,
-  time,
-  activity,
-  anythingElse, }: InvitationStepProps) {
+export function InvitationStep({ onAccept }: { onAccept: () => void }) {
   const [noButtonPosition, setNoButtonPosition] = useState({ x: 0, y: 0 })
-  const [hoverCount, setHoverCount] = useState(0)
-  const [attemptCount, setAttemptCount] = useState(0)
+  const [dodges, setDodges] = useState(0)
   const noButtonRef = useRef<HTMLButtonElement>(null)
   const noSpotRef = useRef<HTMLSpanElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const yesButtonRef = useRef<HTMLDivElement>(null)
-  const startTime = useRef<number>(0)
-
-  useEffect(() => {
-    startTime.current = Date.now()
-  }, [])
-  const [clickCount, setClickCount] = useState({
-    yes: 0,
-    no: 0,
-  })
-  const [firstInteraction, setFirstInteraction] = useState<string | null>(null)
   const { id, name: guestName } = useGuest()
 
-  const sendEmail = async (payload: any) => {
-    try {
-      await emailjs.send(
-        "service_mln5ozs",
-        "template_d2060zs",
-        {
-          event: payload.event,
-          personName: payload.personName,
-          id: payload.id,
-
-          date: payload.date,
-          time: payload.time,
-          activity: payload.activity,
-          anythingElse: payload.anythingElse,
-
-          page: payload.page,
-          time_on_page: payload.time_on_page,
-          decision_time: payload.decision_time,
-
-          click_count: JSON.stringify(payload.click_count),
-          first_interaction: payload.first_interaction,
-          hoverCount: payload.hoverCount,
-          attemptCount: payload.attemptCount,
-
-          device: JSON.stringify(payload.device),
-        },
-        {
-          publicKey: "eI8XC4_hCdTBm5ivO"
-        }
-      )
-
-      console.log("Email sent")
-    } catch (err) {
-      console.error(err)
-    }
-  }
-  const sendFinalData = (type: "yes" | "no", updatedClickCount?: { yes: number; no: number }) => {
-    const now = Date.now()
-
-    const payload = {
-      event: type === "yes" ? "accept_click" : "reject_click",
-      personName,
-      id,
-
-      date,
-      time,
-      activity,
-      anythingElse,
-
-      entry_time: startTime.current,
-      decision_time: now,
-      time_on_page: now - startTime.current,
-
-      click_count: updatedClickCount ?? clickCount,
-      first_interaction: firstInteraction,
-
-      hoverCount,
-      attemptCount,
-
-      page: window.location.href,
-    }
-
-    console.log("📤 FINAL PAYLOAD:", payload)
-
-    sendEmail(payload)
-  }
-  const personName = guestName ?? "Unknown"
-  const hasSentRef = useRef(false)
+  const reportedRef = useRef(false)
+  useEffect(() => {
+    if (reportedRef.current) return
+    reportedRef.current = true
+    reportOpened(id, guestName ?? "Unknown")
+  }, [id, guestName])
 
   useEffect(() => {
-    if (hasSentRef.current) return
-    hasSentRef.current = true
-
-    const payload = {
-      event: "site_opened",
-      personName,
-      id,
-
-      device: {
-        userAgent: navigator.userAgent,
-        platform: navigator.platform,
-        language: navigator.language,
-        screen: `${window.screen.width}x${window.screen.height}`,
-        mobile: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),
-      },
-
-      entry_time: startTime.current,
-      time_on_page: 0,
-      click_count: clickCount,
-      first_interaction: firstInteraction,
-      page: window.location.href,
-    }
-
-    sendEmail(payload)
-  }, [])
-  useEffect(() => {
-    document.title = guestName ?? "دعوت‌نامه"
-
     let favicon =
       document.querySelector("link[rel='icon']") as HTMLLinkElement | null
 
@@ -156,29 +91,13 @@ export function InvitationStep({ onAccept, onReject,
     }
 
     favicon.href = icons[id || ""] || "/flower.svg"
-  }, [guestName, id])
-  const messages = [
-    "Want to go on a date with me?",
-    "الان مطمئنی؟",
-    "مطمئنی؟",
-    "کاملا مطمئنی؟",
-    "چقد سختی اه",
-    "بزن آره دیگه",
-    "فکر کنم دیگه باید قبول کنی",
-    "وا",
-    "واا",
-    "وااا",
-    "وااااااااااا"
-  ]
+  }, [id])
 
   const moveButton = useCallback(() => {
     const button = noButtonRef.current
     // Where the button sits when it hasn't moved.
     const spot = noSpotRef.current?.getBoundingClientRect()
     if (!button || !spot) return
-    if (!firstInteraction) {
-      setFirstInteraction("hover_no_button")
-    }
 
     // Hop to a spot inside the screen that is clear of the yes button and the words, and
     // noticeably far from where the button is now.
@@ -206,100 +125,69 @@ export function InvitationStep({ onAccept, onReject,
     }
 
     setNoButtonPosition({ x: left - spot.left, y: top - spot.top })
-    setHoverCount((prev) => Math.min(prev + 1, messages.length - 1))
-    setAttemptCount((prev) => prev + 1)
-  }, [messages.length])
+    setDodges((prev) => Math.min(prev + 1, messages.length - 1))
+  }, [])
 
-  const isQuestion = hoverCount === 0
-
-  // The step fades out for a moment, long enough for a second click.
-  const acceptedRef = useRef(false)
-  const accept = () => {
-    if (acceptedRef.current) return
-    acceptedRef.current = true
-
-    const updated = { ...clickCount, yes: clickCount.yes + 1 }
-
-    setClickCount(updated)
-
-    sendFinalData("yes", updated)
-
-    onAccept()
-  }
+  const isQuestion = dodges === 0
 
   return (
     <div dir="ltr" className="text-center">
-      {/* The name and the words are one sentence. The room is fixed, so the buttons
-          stay put when the words change. */}
+      {/* The room is fixed, so the buttons stay put when the words change. */}
       <h1
         ref={headingRef}
         aria-live="polite"
         dir={isQuestion ? "ltr" : "rtl"}
         className={cn(
-          "flex min-h-[8.5rem] items-center justify-center text-[clamp(1.9rem,9vw,3.75rem)] leading-[1.2] sm:min-h-[10rem]",
+          "flex min-h-[7.5rem] items-center justify-center text-[clamp(1.875rem,8.5vw,2.75rem)] leading-[1.2] sm:min-h-[9rem]",
           isQuestion ? "display" : "display-fa"
         )}
       >
-        <span className="max-w-[19ch] text-balance wrap-anywhere">
-          {guestName && (
+        <span className="text-balance wrap-anywhere">
+          {isQuestion && guestName && (
             <>
-              <bdi>{guestName}</bdi>
-              {isQuestion ? ", " : "، "}
+              <bdi>{guestName}</bdi>,{" "}
             </>
           )}
-          {messages[hoverCount]}
+          {messages[dodges]}
         </span>
       </h1>
 
-      <p className="mt-5 text-balance text-foreground sm:text-lg">
+      <p className="mt-2 text-balance text-muted-foreground sm:text-lg">
         A simple question, but an important one{"\u00a0"}✨
       </p>
 
-      <div className="mt-8 flex items-center justify-center gap-4">
+      {/* A ticket's tear line, like the one at the end. */}
+      <div aria-hidden className="my-6 flex items-center gap-3 text-[#e0408f]">
+        <span className="flex-1 border-t-2 border-dashed border-border" />
+        <Heart className="size-4 fill-current" />
+        <span className="flex-1 border-t-2 border-dashed border-border" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
         {/* Every dodge of the no button makes this one a little bigger. */}
         <div
           ref={yesButtonRef}
           className="transition-transform duration-300"
-          style={{ transform: `scale(${1 + hoverCount * 0.04})` }}
+          style={{ transform: `scale(${1 + dodges * 0.02})` }}
         >
-          <Magnet padding={70} magnetStrength={4}>
-            <StarBorder
-              onClick={accept}
-              color="#ffffff"
-              trailColor="#ff8a5c"
-              backgroundColor="linear-gradient(110deg, #ffdc9c, #ffa877)"
-              textColor="#07172e"
-              borderColor="rgb(255 255 255 / 0.35)"
-              radius={999}
-              thickness={2}
-              stars={2}
-              glow={1}
-              duration={4}
-              className="h-14 min-w-32 text-lg font-bold! focus-visible:ring-3 focus-visible:ring-white"
-            >
-              YES
-            </StarBorder>
-          </Magnet>
+          <Button size="lg" className="w-full text-lg font-bold" onClick={onAccept}>
+            YES
+          </Button>
         </div>
 
-        <span ref={noSpotRef} className="relative z-10 inline-block">
+        <span ref={noSpotRef} className="relative z-10">
           <Button
             ref={noButtonRef}
             size="lg"
             variant="soft"
-            className="h-14 min-w-28 bg-[#12345a] text-lg font-bold transition-transform duration-300 hover:bg-[#12345a]"
+            className="w-full text-lg font-bold transition-transform duration-300"
             style={{
               transform: `translate(${noButtonPosition.x}px, ${noButtonPosition.y}px)`,
             }}
             onMouseEnter={moveButton}
             onTouchStart={moveButton}
-            onClick={() => {
-              const updated = { ...clickCount, no: clickCount.no + 1 }
-
-              setClickCount(updated)
-
-              sendFinalData("no", updated)
-            }}
+            // Pressed with the keyboard.
+            onClick={(e) => e.detail === 0 && moveButton()}
           >
             NO
           </Button>

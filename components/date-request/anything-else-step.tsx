@@ -1,18 +1,29 @@
 "use client"
 
+import { CalendarDays, Clock } from "lucide-react"
 import FoldSend from "@/components/react-bits/FoldSend"
 import { Textarea } from "@/components/ui/textarea"
+import { activityIcons } from "./activities"
+import { activityLabels, describeDate, toPersianDigits, type PlanDetails } from "./plan"
 import { Question } from "./question"
 
 interface AnythingElseStepProps {
   /** Everything picked so far, for a last look before it's sent. */
-  summary: string
+  details: PlanDetails
   text: string
   onTextChange: (text: string) => void
   onSubmit: () => void
 }
 
-export function AnythingElseStep({ summary, text, onTextChange, onSubmit }: AnythingElseStepProps) {
+export function AnythingElseStep({ details, text, onTextChange, onSubmit }: AnythingElseStepProps) {
+  const { date, time, activity } = details
+  const day = date && describeDate(date)
+  const picks = [
+    day && { icon: <CalendarDays />, label: `${day.weekday} ${day.day} ${day.month}` },
+    time && { icon: <Clock />, label: `ساعت ${toPersianDigits(time)}` },
+    activity && { icon: activityIcons[activity]?.icon, label: activityLabels[activity] },
+  ].filter((pick) => !!pick)
+
   return (
     <Question
       title="چیزی هست بهم بگی؟"
@@ -24,9 +35,19 @@ export function AnythingElseStep({ summary, text, onTextChange, onSubmit }: Anyt
         dir="auto"
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
-        className="max-h-60 min-h-28 resize-none rounded-3xl border-white/20 bg-white/10 px-5 py-4 text-base leading-7 shadow-none md:text-base"
+        className="max-h-60 min-h-28 resize-none rounded-xl bg-white px-4 py-4 text-base leading-7 shadow-none md:text-base"
       />
-      <p className="mt-3 text-sm text-muted-foreground">{summary}</p>
+      <ul className="mt-4 flex flex-wrap justify-center gap-2">
+        {picks.map(({ icon, label }) => (
+          <li
+            key={label}
+            className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold [&>svg]:size-4 [&>svg]:text-primary"
+          >
+            {icon}
+            {label}
+          </li>
+        ))}
+      </ul>
       {/* Folds the note and flies off with it; the next step does the sending. */}
       <div dir="ltr" className="mt-6">
         <FoldSend
@@ -34,12 +55,12 @@ export function AnythingElseStep({ summary, text, onTextChange, onSubmit }: Anyt
           pendingLabel="در حال ارسال"
           successLabel="رفت"
           onSuccess={onSubmit}
-          background="linear-gradient(100deg, #ffdc9c, #ffa877)"
-          color="#07172e"
-          successColor="#07172e"
+          background="#c81e6e"
+          color="#ffffff"
+          successColor="#ffffff"
           width={260}
-          height={60}
-          radius={30}
+          height={56}
+          radius={12}
           className="text-lg! font-semibold! tracking-normal!"
         />
       </div>

@@ -2,15 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import emailjs from "@emailjs/browser"
-import { Pause, Play } from "lucide-react"
-import CurvedLoop from "@/components/react-bits/CurvedLoop"
+import { ArrowLeft, Pause, Play } from "lucide-react"
 import TearTicket from "@/components/react-bits/TearTicket"
 import { Button } from "@/components/ui/button"
-import TiltedCard from "@/components/TiltedCard"
 import { gregorianToJalali } from "@/lib/utils"
 import { getScene } from "@/lib/surprise"
 import { activityLabels, describeDate, getPlace, toPersianDigits } from "./plan"
-import type { OrbState } from "./date-request-flow"
+import { Celebration } from "./celebration"
 import { Question } from "./question"
 
 interface DateDetails {
@@ -24,9 +22,6 @@ interface ConfirmationStepProps {
   details: DateDetails
   /** Sent with the email. */
   userName: string
-  /** Shown on screen. */
-  guestName: string | null
-  onOrbChange: (state: OrbState) => void
 }
 
 const months = [
@@ -48,8 +43,6 @@ const formatDate = (date: Date) => {
 export function ConfirmationStep({
   details,
   userName,
-  guestName,
-  onOrbChange,
 }: ConfirmationStepProps) {
   const [status, setStatus] = useState<"sending" | "success" | "error">("sending")
   const sentRef = useRef(false)
@@ -98,11 +91,6 @@ export function ConfirmationStep({
     audio.play().catch(() => { })
   }, [])
 
-  // The orb thinks while the answer is sending.
-  useEffect(() => {
-    onOrbChange(status === "sending" ? "thinking" : "listening")
-  }, [status, onOrbChange])
-
   const togglePlay = () => {
     const audio = audioRef.current
     if (!audio) return
@@ -129,11 +117,6 @@ export function ConfirmationStep({
           {status === "error" && "جوابت ارسال نشد. اینترنتت رو چک کن و دوباره بفرست."}
           {status === "success" && (
             <>
-              {guestName && (
-                <>
-                  <bdi>{guestName}</bdi>،{" "}
-                </>
-              )}
               {scene.text}
             </>
           )}
@@ -146,40 +129,51 @@ export function ConfirmationStep({
         </Button>
       )}
 
-      <div dir="ltr" className="flex justify-center">
+      <div dir="ltr" className="relative flex justify-center">
+        {status === "success" && <Celebration />}
         <TearTicket
-          orientation="vertical"
-          width={300}
-          height={390}
-          stubSize={92}
-          radius={28}
-          background="#fff0d6"
-          stubBackground="#ffa877"
-          color="#07172e"
+          stubSide="left"
+          width={360}
+          height={184}
+          stubSize={96}
+          rotate={1.5}
+          tearAngle={13}
+          stretch={16}
+          resistance={0.2}
+          radius={20}
+          background="#ffffff"
+          stubBackground="#c81e6e"
+          color="#2b0a1f"
           border={false}
           torn={torn}
           onTear={() => setTorn(true)}
           ariaLabel="پاره کردن ته بلیت"
           stub={
-            <div dir="rtl" className="flex h-full items-center justify-center font-semibold">
-              ته بلیت رو بکش و پاره کن
+            <div dir="rtl" className="flex h-full flex-col items-center justify-center gap-2 text-center leading-6 font-semibold text-white">
+              <ArrowLeft aria-hidden className="size-6 motion-safe:animate-nudge" />
+              <span>
+                بکش و
+                <br />
+                پاره کن
+              </span>
             </div>
           }
         >
-          <div dir="rtl" className="flex h-full flex-col items-center justify-center text-center">
+          <div dir="rtl" className="flex h-full items-center gap-4 px-5">
             {date && (
-              <>
-                <p className="text-lg">{date.weekday}</p>
-                <p className="display-fa bg-[linear-gradient(120deg,#f0602e,#d94a35_50%,#b8324a)] bg-clip-text text-8xl leading-[1.15] text-transparent">
-                  {date.day}
-                </p>
-                <p className="display-fa text-2xl leading-none">{date.month}</p>
-              </>
+              <div className="shrink-0 text-center">
+                <p className="display-fa text-7xl leading-none text-primary">{date.day}</p>
+                <p className="display-fa mt-2 text-lg leading-none">{date.month}</p>
+              </div>
             )}
-            <p className="mt-5 text-lg font-semibold">
-              {details.time && `ساعت ${toPersianDigits(details.time)}`}
-            </p>
-            <p>{[plan, place].filter(Boolean).join("، ")}</p>
+            <div className="min-w-0 flex-1 border-s-2 border-dashed border-border ps-4 text-start leading-7">
+              {date && <p>{date.weekday}</p>}
+              {details.time && (
+                <p className="text-lg font-bold">ساعت {toPersianDigits(details.time)}</p>
+              )}
+              {plan && <p className="font-semibold">{plan}</p>}
+              {place && <p className="text-sm text-muted-foreground">{place}</p>}
+            </div>
           </div>
         </TearTicket>
       </div>
@@ -187,22 +181,8 @@ export function ConfirmationStep({
         {torn && "دیگه راه برگشت نداری."}
       </p>
 
-      <div className="mt-4 flex items-center gap-4 rounded-3xl border border-white/20 bg-white/10 p-3 text-start">
-        <div className="shrink-0">
-          <TiltedCard
-            imageSrc="/drake.jpg"
-            altText=""
-            containerWidth={64}
-            containerHeight={64}
-            imageWidth={64}
-            imageHeight={64}
-            radius={16}
-            rotateAmplitude={18}
-            scaleOnHover={1.08}
-            showTooltip={false}
-            gyroscope={false}
-          />
-        </div>
+      <div className="mt-4 flex items-center gap-4 rounded-xl border bg-white p-3 text-start">
+        <img src="/drake.jpg" alt="" className="size-14 shrink-0 rounded-lg object-cover" />
         <p dir="ltr" className="min-w-0 flex-1 text-right leading-6 text-balance">
           {scene.mood}
         </p>
@@ -223,17 +203,6 @@ export function ConfirmationStep({
         />
       </div>
 
-      <div dir="ltr" className="display -mx-6 mt-10 -mb-2 overflow-hidden pb-4 sm:-mx-10">
-        <CurvedLoop
-          marqueeText="Take care pretty Lady ✨"
-          speed={1.2}
-          curveAmount={130}
-          fontSize={100}
-          fontWeight={400}
-          color="#ffd79a"
-          edgeFade={12}
-        />
-      </div>
     </Question>
   )
 }

@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 export interface SignalOrbProps {
   state?: Phase;
+  /** The outline. The motion, colours and light inside are the same. */
+  shape?: 'circle' | 'heart';
   level?: number;
   size?: number;
   color?: string;
@@ -29,7 +31,16 @@ uniform vec3 light;
 uniform vec2 cursor;
 uniform vec4 motion;
 uniform float intensity;
+uniform float heart;
 out vec4 color;
+
+// Distance from the middle to the edge of the heart (x*x + y*y - 1)^3 = x*x*y*y*y, along n.
+float heartEdge(vec2 n) {
+  float k = pow(n.x*n.x + 0.0004, 1.0/3.0) * n.y;
+  float r = 1.0;
+  for (int i = 0; i < 10; i++) r = sqrt(max(0.05, 1.0 + k * pow(r, 5.0/3.0)));
+  return r;
+}
 
 float grain(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.103, 0.0973));
@@ -74,6 +85,14 @@ void main() {
   p /= vec2(1.0 + wave*0.032, 1.0 - wave*0.059);
   p.y -= wave * (0.03 + 0.019*swell) * crest;
   float d = length(p) - 1.0;
+  if (heart > 0.5) {
+    // Bends the ball into a heart: round in the middle, following the outline at the edge.
+    vec2 h = p / 0.92 + vec2(0.0, 0.115);
+    float reach = length(h);
+    float edge = heartEdge(h / max(reach, 0.0001));
+    d = reach / edge - 1.0;
+    p = h / mix(1.05, edge, smoothstep(0.25, 0.95, reach / edge));
+  }
   float aa = max(1.0/resolution.x, 0.5*fwidth(d));
   float coverage = 1.0 - smoothstep(-aa, aa, d);
   if (coverage <= 0.0) { color = vec4(0.0); return; }
@@ -167,6 +186,7 @@ const channel = (hex: string) => {
 
 export default function SignalOrb({
   state = 'thinking',
+  shape = 'circle',
   level,
   size = 204,
   color = '#2852f5',
@@ -181,13 +201,14 @@ export default function SignalOrb({
   className = ''
 }: SignalOrbProps) {
   const clickable = Boolean(onClick);
+  const glowId = useId();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const settings = useRef({ state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused });
+  const settings = useRef({ shape, state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused });
   const update = useRef(() => {});
   useEffect(() => {
-    settings.current = { state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused };
+    settings.current = { shape, state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused };
     update.current();
-  }, [state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused]);
+  }, [shape, state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -247,6 +268,7 @@ export default function SignalOrb({
       if (!program) return;
       const opts = settings.current;
       gl.uniform1f(uniforms.intensity, opts.intensity);
+      gl.uniform1f(uniforms.heart, Number(opts.shape === 'heart'));
       gl.uniform3fv(uniforms.tint, channel(opts.color));
       gl.uniform3fv(uniforms.light, channel(opts.highlight));
       if (visible && !frame) frame = requestAnimationFrame(paint);
@@ -265,7 +287,7 @@ export default function SignalOrb({
       program = createProgram(gl);
       if (!program) return;
       uniforms = {};
-      for (const name of ['time', 'intensity', 'resolution', 'tint', 'light', 'cursor', 'motion'])
+      for (const name of ['time', 'intensity', 'heart', 'resolution', 'tint', 'light', 'cursor', 'motion'])
         uniforms[name] = gl.getUniformLocation(program, name);
       resize();
       el.dataset.ready = '';
@@ -327,18 +349,38 @@ export default function SignalOrb({
       className={`group relative [container-type:inline-size] block max-w-full aspect-square rounded-full p-0 border-0 bg-transparent outline-offset-2 [&:is(button)]:cursor-pointer focus-visible:[outline:1px_solid_color-mix(in_srgb,currentColor_40%,transparent)] [-webkit-tap-highlight-color:transparent] ${className}`}
       style={{ width: size, '--so-low': color, '--so-high': highlight } as CSSProperties}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-[14%] rounded-full motion-safe:transition-opacity motion-safe:duration-500"
-        style={{
-          opacity: state === 'listening' ? 1 : 0,
-          boxShadow: '0 -4cqw 18cqw 2cqw var(--so-high), 0 4cqw 22cqw 3cqw var(--so-low)'
-        }}
-      />
+      {shape === 'heart' ? (
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[1%] overflow-visible blur-[9cqw] motion-safe:transition-opacity motion-safe:duration-500"
+          style={{ opacity: state === 'listening' ? 1 : 0 }}
+        >
+          <defs>
+            <linearGradient id={glowId} x2="0" y2="1">
+              <stop stopColor={highlight} />
+              <stop offset="1" stopColor={color} />
+            </linearGradient>
+          </defs>
+          <path
+            fill={`url(#${glowId})`}
+            d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+          />
+        </svg>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[14%] rounded-full motion-safe:transition-opacity motion-safe:duration-500"
+          style={{
+            opacity: state === 'listening' ? 1 : 0,
+            boxShadow: '0 -4cqw 18cqw 2cqw var(--so-high), 0 4cqw 22cqw 3cqw var(--so-low)'
+          }}
+        />
+      )}
       <canvas
         ref={canvas}
         aria-hidden="true"
-        className="relative block size-full bg-[radial-gradient(closest-side,var(--so-high)_13%,var(--so-low)_84%,transparent_85%)] data-[ready]:bg-none motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-[:is(button):active]:scale-[.94]"
+        className={`relative block size-full ${shape === 'circle' ? 'bg-[radial-gradient(closest-side,var(--so-high)_13%,var(--so-low)_84%,transparent_85%)]' : ''} data-[ready]:bg-none motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-[:is(button):active]:scale-[.94]`}
       />
     </Tag>
   );
