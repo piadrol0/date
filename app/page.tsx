@@ -6,7 +6,7 @@ export default function Page() {
   return (
     <Suspense fallback={<StatusScreen loading />}>
       {/* Read when the site is built, so a new key needs a new deployment. */}
-      <DateRequestFlow hasCompanion={!!process.env.GEMINI_API_KEY} />
+      <DateRequestFlow hasCompanion={!!process.env.GROQ_API_KEY} />
     </Suspense>
   )
 }

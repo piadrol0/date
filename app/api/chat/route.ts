@@ -1,4 +1,4 @@
-import { GeminiError, streamReply, type Turn } from "@/lib/companion/gemini"
+import { GroqError, streamReply, type Turn } from "@/lib/companion/groq"
 import { persona, siteEvent } from "@/lib/companion/prompt"
 import { allowRequest } from "@/lib/companion/rate-limit"
 import { describeState, requestSchema, type CompanionRequest } from "@/lib/companion/state"
@@ -32,13 +32,13 @@ const readRequest = async (request: Request) => {
 /** Every whisper answers a site event, so it goes back in with the event in front of it. */
 const toTurns = ({ messages, event }: CompanionRequest) => {
   const turns = messages.flatMap((message): Turn[] => {
-    if (message.role === "user") return [{ role: "user", text: message.content }]
-    const reply: Turn = { role: "model", text: message.content }
-    return message.event ? [{ role: "user", text: siteEvent(message.event) }, reply] : [reply]
+    if (message.role === "user") return [{ role: "user", content: message.content }]
+    const reply: Turn = { role: "assistant", content: message.content }
+    return message.event ? [{ role: "user", content: siteEvent(message.event) }, reply] : [reply]
   })
-  if (event) turns.push({ role: "user", text: siteEvent(event) })
+  if (event) turns.push({ role: "user", content: siteEvent(event) })
   // The history is cut to length, which can leave an answer without its question at the start.
-  while (turns[0]?.role === "model") turns.shift()
+  while (turns[0]?.role === "assistant") turns.shift()
   return turns
 }
 
@@ -52,7 +52,7 @@ const readWhisper = async (words: AsyncGenerator<string, boolean>) => {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.GEMINI_API_KEY) return refuse(404)
+  if (!process.env.GROQ_API_KEY) return refuse(404)
   if (!isSameOrigin(request)) return refuse(403)
 
   const input = await readRequest(request)
@@ -64,9 +64,9 @@ export async function POST(request: Request) {
   const ip = request.headers.get("x-real-ip") ?? "unknown"
   if (!allowRequest([`ip:${ip}`, `guest:${input.guest}`])) return refuse(429)
 
-  // Ends the call to Gemini when the guest stops listening.
+  // Ends the call to Groq when the guest stops listening.
   const stop = new AbortController()
-  const system = [persona, `# Invitation state\n${describeState(input.guest, input.state)}`]
+  const system = `${persona}\n\n# Invitation state\n${describeState(input.guest, input.state)}`
   const words = streamReply(system, turns, AbortSignal.any([request.signal, stop.signal]))
 
   try {
@@ -97,12 +97,12 @@ export async function POST(request: Request) {
   } catch (error) {
     if (request.signal.aborted) return refuse(499)
     logError(error)
-    return refuse(error instanceof GeminiError && error.status === 429 ? 429 : 502)
+    return refuse(error instanceof GroqError && error.status === 429 ? 429 : 502)
   }
 }
 
 /** Only what went wrong, never the conversation. */
 const logError = (error: unknown) => {
-  if (error instanceof GeminiError) console.error("companion: Gemini", error.message)
+  if (error instanceof GroqError) console.error("companion: Groq", error.message)
   else console.error("companion:", error instanceof Error ? error.name : "unknown error")
 }
