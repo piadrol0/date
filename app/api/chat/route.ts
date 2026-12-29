@@ -1,5 +1,7 @@
 import { GroqError, streamReply, type Turn } from "@/lib/companion/groq"
-import { persona, siteEvent } from "@/lib/companion/prompt"
+import { FORGET_HEADER } from "@/lib/companion/limits"
+import { isOwnerCode, isOwnerSession, startOwnerSession } from "@/lib/companion/owner"
+import { getPersona, ownerGreeting, siteEvent } from "@/lib/companion/prompt"
 import { allowRequest } from "@/lib/companion/rate-limit"
 import { describeState, requestSchema, type CompanionRequest } from "@/lib/companion/state"
 
@@ -32,6 +34,8 @@ const readRequest = async (request: Request) => {
 /** Every whisper answers a site event, so it goes back in with the event in front of it. */
 const toTurns = ({ messages, event }: CompanionRequest) => {
   const turns = messages.flatMap((message): Turn[] => {
+    // Only there if an earlier try got lost on the way. It never goes to the model.
+    if (message.role === "user" && isOwnerCode(message.content)) return []
     if (message.role === "user") return [{ role: "user", content: message.content }]
     const reply: Turn = { role: "assistant", content: message.content }
     return message.event ? [{ role: "user", content: siteEvent(message.event) }, reply] : [reply]
@@ -58,14 +62,22 @@ export async function POST(request: Request) {
   const input = await readRequest(request)
   if (!input) return refuse(400)
 
-  const turns = toTurns(input)
-  if (turns.at(-1)?.role !== "user") return refuse(400)
-
   const ip = request.headers.get("x-real-ip") ?? "unknown"
   if (!allowRequest([`ip:${ip}`, `guest:${input.guest}`])) return refuse(429)
 
+  // After the limit above, which is what keeps the code from being guessed.
+  const last = input.messages.at(-1)
+  if (!input.event && last?.role === "user" && isOwnerCode(last.content)) {
+    await startOwnerSession(input.guest)
+    return new Response(ownerGreeting, { headers: { [FORGET_HEADER]: "1", "Cache-Control": "no-store" } })
+  }
+
+  const turns = toTurns(input)
+  if (turns.at(-1)?.role !== "user") return refuse(400)
+
   // Ends the call to Groq when the guest stops listening.
   const stop = new AbortController()
+  const persona = getPersona(await isOwnerSession(input.guest))
   const system = `${persona}\n\n# Invitation state\n${describeState(input.guest, input.state)}`
   const words = streamReply(system, turns, AbortSignal.any([request.signal, stop.signal]))
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { MAX_MESSAGES, MAX_REPLY_CHARS } from "@/lib/companion/limits"
+import { FORGET_HEADER, MAX_MESSAGES, MAX_REPLY_CHARS } from "@/lib/companion/limits"
 import type { CompanionMessage, CompanionState, Step, WhisperEvent } from "@/lib/companion/state"
 
 const KEPT_MESSAGES = 40
@@ -49,6 +49,8 @@ export type Problem = "busy" | "failed"
 /** The conversation with Tapesh: the guest's chat, and the odd whisper about what they pick. */
 export function useCompanion(guest: string, state: CompanionState, isOpen: boolean) {
   const [messages, setMessages] = useState(() => loadHistory(guest))
+  /** Messages the server hasn't answered yet. They stay out of storage: it may ask to forget one. */
+  const [unsaved, setUnsaved] = useState<CompanionMessage[]>([])
   const [reply, setReply] = useState("")
   const [phase, setPhase] = useState<"idle" | "thinking" | "speaking">("idle")
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -60,7 +62,10 @@ export function useCompanion(guest: string, state: CompanionState, isOpen: boole
     latest.current = { messages, state }
   })
 
-  useEffect(() => saveHistory(guest, messages), [guest, messages])
+  useEffect(
+    () => saveHistory(guest, messages.filter((message) => !unsaved.includes(message))),
+    [guest, messages, unsaved]
+  )
 
   const ask = useCallback(
     (history: CompanionMessage[], signal: AbortSignal, event?: WhisperEvent) =>
@@ -142,6 +147,9 @@ export function useCompanion(guest: string, state: CompanionState, isOpen: boole
     let text = ""
     try {
       const response = await ask(history, controller.signal)
+      const question = history.at(-1)
+      if (response.headers.has(FORGET_HEADER)) setMessages((prev) => prev.filter((message) => message !== question))
+      setUnsaved((prev) => prev.filter((message) => message !== question))
       if (!response.ok || !response.body) {
         failure = response.status === 429 ? "busy" : "failed"
       } else {
@@ -167,7 +175,9 @@ export function useCompanion(guest: string, state: CompanionState, isOpen: boole
   }
 
   const send = (content: string) => {
-    const history: CompanionMessage[] = [...messages, { role: "user", content }]
+    const message: CompanionMessage = { role: "user", content }
+    const history = [...messages, message]
+    setUnsaved((prev) => [...prev, message])
     setMessages(history)
     answer(history)
   }
@@ -175,6 +185,7 @@ export function useCompanion(guest: string, state: CompanionState, isOpen: boole
   const clear = () => {
     answering.current?.abort()
     setMessages([])
+    setUnsaved([])
     setReply("")
     setPhase("idle")
     setProblem(null)
