@@ -1,14 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { GeminiError, streamReply, type Turn } from "@/lib/companion/gemini"
 import { persona, siteEvent } from "@/lib/companion/prompt"
 import { allowRequest } from "@/lib/companion/rate-limit"
 import { describeState, requestSchema, type CompanionRequest } from "@/lib/companion/state"
 
 export const maxDuration = 30
 
-/** Any current Claude model that takes an effort level. */
-const MODEL = process.env.CHAT_MODEL || "claude-sonnet-5-6"
-/** Includes the model's thinking, which can't be turned off. Replies are a few sentences. */
-const MAX_TOKENS = 1500
 const MAX_BODY_CHARS = 40_000
 
 const refuse = (status: number) => new Response(null, { status })
@@ -34,61 +30,49 @@ const readRequest = async (request: Request) => {
 }
 
 /** Every whisper answers a site event, so it goes back in with the event in front of it. */
-const toModelMessages = ({ messages, event }: CompanionRequest) => {
-  const turns: Anthropic.Beta.BetaMessageParam[] = messages.flatMap((message) =>
-    message.role === "assistant" && message.event
-      ? [
-          { role: "user" as const, content: siteEvent(message.event) },
-          { role: "assistant" as const, content: message.content },
-        ]
-      : [{ role: message.role, content: message.content }]
-  )
-  if (event) turns.push({ role: "user", content: siteEvent(event) })
+const toTurns = ({ messages, event }: CompanionRequest) => {
+  const turns = messages.flatMap((message): Turn[] => {
+    if (message.role === "user") return [{ role: "user", text: message.content }]
+    const reply: Turn = { role: "model", text: message.content }
+    return message.event ? [{ role: "user", text: siteEvent(message.event) }, reply] : [reply]
+  })
+  if (event) turns.push({ role: "user", text: siteEvent(event) })
   // The history is cut to length, which can leave an answer without its question at the start.
-  while (turns[0]?.role === "assistant") turns.shift()
+  while (turns[0]?.role === "model") turns.shift()
   return turns
 }
 
+const readWhisper = async (words: AsyncGenerator<string, boolean>) => {
+  let text = ""
+  let next = await words.next()
+  for (; !next.done; next = await words.next()) text += next.value
+  text = text.trim()
+  const isUsable = next.value && text && !/^\W*SKIP\b/i.test(text)
+  return isUsable ? new Response(text) : refuse(204)
+}
+
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return refuse(404)
+  if (!process.env.GEMINI_API_KEY) return refuse(404)
   if (!isSameOrigin(request)) return refuse(403)
 
   const input = await readRequest(request)
   if (!input) return refuse(400)
 
-  const messages = toModelMessages(input)
-  if (messages.at(-1)?.role !== "user") return refuse(400)
+  const turns = toTurns(input)
+  if (turns.at(-1)?.role !== "user") return refuse(400)
 
   const ip = request.headers.get("x-real-ip") ?? "unknown"
   if (!allowRequest([`ip:${ip}`, `guest:${input.guest}`])) return refuse(429)
 
-  try {
-    const stream = new Anthropic({ timeout: 25_000, maxRetries: 1 }).beta.messages.stream(
-      {
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        output_config: { effort: "low" },
-        system: [
-          { type: "text", text: persona, cache_control: { type: "ephemeral" } },
-          { type: "text", text: `# Invitation state\n${describeState(input.guest, input.state)}` },
-        ],
-        messages,
-        // If the model declines a message, another one answers it within the same call.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-      },
-      { signal: request.signal }
-    )
+  // Ends the call to Gemini when the guest stops listening.
+  const stop = new AbortController()
+  const system = [persona, `# Invitation state\n${describeState(input.guest, input.state)}`]
+  const words = streamReply(system, turns, AbortSignal.any([request.signal, stop.signal]))
 
-    if (input.event) {
-      const reply = await stream.finalMessage()
-      const text = reply.content.map((block) => (block.type === "text" ? block.text : "")).join("").trim()
-      const isUsable = reply.stop_reason === "end_turn" && text && !/^\W*SKIP\b/i.test(text)
-      return isUsable ? new Response(text) : refuse(204)
-    }
+  try {
+    if (input.event) return await readWhisper(words)
 
     // Waits for the first words, so a failure before them still gets a proper status.
-    const words = readText(stream)
     const first = await words.next()
     if (first.done) return refuse(502)
 
@@ -97,28 +81,28 @@ export async function POST(request: Request) {
       new ReadableStream<Uint8Array>({
         start: (controller) => controller.enqueue(encoder.encode(first.value)),
         async pull(controller) {
-          const next = await words.next()
-          if (next.done) controller.close()
-          else controller.enqueue(encoder.encode(next.value))
+          try {
+            const next = await words.next()
+            if (next.done) controller.close()
+            else controller.enqueue(encoder.encode(next.value))
+          } catch (error) {
+            logError(error)
+            controller.error(error)
+          }
         },
-        cancel: () => stream.abort(),
+        cancel: () => stop.abort(),
       }),
       { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } }
     )
   } catch (error) {
     if (request.signal.aborted) return refuse(499)
-    // Never the message itself: only what went wrong.
-    if (error instanceof Anthropic.APIError) {
-      console.error("companion:", error.name, error.status, error.requestID)
-      return refuse(error.status === 429 ? 429 : 502)
-    }
-    console.error("companion:", error instanceof Error ? error.name : "unknown error")
-    return refuse(502)
+    logError(error)
+    return refuse(error instanceof GeminiError && error.status === 429 ? 429 : 502)
   }
 }
 
-async function* readText(stream: AsyncIterable<Anthropic.Beta.BetaRawMessageStreamEvent>) {
-  for await (const event of stream) {
-    if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text
-  }
+/** Only what went wrong, never the conversation. */
+const logError = (error: unknown) => {
+  if (error instanceof GeminiError) console.error("companion: Gemini", error.message)
+  else console.error("companion:", error instanceof Error ? error.name : "unknown error")
 }
