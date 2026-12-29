@@ -88,8 +88,8 @@ export function DateRequestFlow({ hasCompanion = false }: { hasCompanion?: boole
   const canGoBack = stepIndex > 1 && !isDone
   const goBack = () => setCurrentStep(steps[stepIndex - 1])
 
-  // It keeps to the guests on the list, and stays out of the way of the first question.
-  const companionGuest = hasCompanion && currentStep !== "invitation" && getGuestName(guestId) ? guestId : null
+  // It keeps to the guests on the list, and is there from the first question on.
+  const companionGuest = hasCompanion && getGuestName(guestId) ? guestId : null
 
   return (
     <MotionConfig reducedMotion="user">

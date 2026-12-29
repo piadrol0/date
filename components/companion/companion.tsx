@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { MessageCircle } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import type { CompanionState } from "@/lib/companion/state"
+import { cn } from "@/lib/utils"
 import { ChatSheet } from "./chat-sheet"
 import { Orb } from "./orb"
 import { useCompanion } from "./use-companion"
@@ -18,7 +19,8 @@ interface CompanionProps {
 
 /**
  * Tapesh: the orb above every question. It makes a remark now and then, and tapping it opens the
- * chat. The row keeps its height, so the question below never moves.
+ * chat. The row keeps its height, so the question below never moves. On the invitation the orb is
+ * larger and makes no remarks: the answer is the guest's own.
  */
 export function Companion({ guest, state }: CompanionProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -44,27 +46,32 @@ export function Companion({ guest, state }: CompanionProps) {
   }, [whisper, isHeld])
 
   const open = () => setIsOpen(true)
+  const isLarge = state.step === "invitation"
 
   return (
-    <div dir="rtl" className="mb-3 flex h-20 items-center justify-center">
+    <div dir="rtl" className={cn("mb-3 flex items-center justify-center", isLarge ? "h-36" : "h-20")}>
       <motion.div
+        data-companion
         layout="position"
         layoutDependency={!!whisper}
         transition={{ type: "spring", duration: 0.6, bounce: 0.15 }}
-        className="relative size-20 shrink-0"
+        className={cn("relative shrink-0", isLarge ? "size-36" : "size-20")}
       >
         <Orb
           state={isPondering ? "thinking" : isSpeaking ? "speaking" : "idle"}
-          size={80}
+          size={isLarge ? 144 : 80}
           onClick={open}
           ariaLabel="گپ با تپش"
           className="motion-safe:animate-float"
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute end-0 bottom-0 grid size-6 place-items-center rounded-full border bg-white text-primary"
+          className={cn(
+            "pointer-events-none absolute grid place-items-center rounded-full border bg-white text-primary",
+            isLarge ? "end-2 bottom-2 size-8" : "end-0 bottom-0 size-6"
+          )}
         >
-          <MessageCircle className="size-3.5" />
+          <MessageCircle className={isLarge ? "size-4.5" : "size-3.5"} />
         </span>
       </motion.div>
 

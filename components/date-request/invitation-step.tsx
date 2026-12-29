@@ -99,14 +99,15 @@ export function InvitationStep({ onAccept }: { onAccept: (dodges: number) => voi
     const spot = noSpotRef.current?.getBoundingClientRect()
     if (!button || !spot) return
 
-    // Hop to a spot inside the screen that is clear of the yes button and the words, and
-    // noticeably far from where the button is now.
+    // Hop to a spot inside the screen that is clear of the yes button, the words and the chat
+    // button, and noticeably far from where the button is now.
     const margin = 16
     const maxLeft = document.documentElement.clientWidth - button.offsetWidth - margin
     const maxTop = window.innerHeight - button.offsetHeight - margin
     const current = button.getBoundingClientRect()
     const yes = yesButtonRef.current?.getBoundingClientRect()
     const heading = headingRef.current?.getBoundingClientRect()
+    const chat = document.querySelector("[data-companion]")?.getBoundingClientRect()
     const covers = (box: DOMRect | undefined, x: number, y: number) =>
       box &&
       x < box.right + margin &&
@@ -121,7 +122,7 @@ export function InvitationStep({ onAccept }: { onAccept: (dodges: number) => voi
       top = margin + Math.random() * Math.max(0, maxTop - margin)
 
       const isFar = Math.hypot(left - current.left, top - current.top) > 140
-      if (isFar && !covers(yes, left, top) && !covers(heading, left, top)) break
+      if (isFar && !covers(yes, left, top) && !covers(heading, left, top) && !covers(chat, left, top)) break
     }
 
     setNoButtonPosition({ x: left - spot.left, y: top - spot.top })
