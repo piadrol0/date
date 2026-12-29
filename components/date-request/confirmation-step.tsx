@@ -11,6 +11,8 @@ import { activityLabels, describeDate, toPersianDigits } from "./plan"
 import { Celebration } from "./celebration"
 import { Question } from "./question"
 
+export type SendStatus = "sending" | "success" | "error"
+
 interface DateDetails {
   date: Date | null
   time: string | null
@@ -22,6 +24,8 @@ interface ConfirmationStepProps {
   details: DateDetails
   /** Sent with the email. */
   userName: string
+  onStatusChange?: (status: SendStatus) => void
+  onTear?: () => void
 }
 
 const months = [
@@ -43,8 +47,11 @@ const formatDate = (date: Date) => {
 export function ConfirmationStep({
   details,
   userName,
+  onStatusChange,
+  onTear,
 }: ConfirmationStepProps) {
-  const [status, setStatus] = useState<"sending" | "success" | "error">("sending")
+  const [status, setStatus] = useState<SendStatus>("sending")
+  useEffect(() => onStatusChange?.(status), [status, onStatusChange])
   const sentRef = useRef(false)
 
   const send = useCallback(async () => {
@@ -145,7 +152,10 @@ export function ConfirmationStep({
           color="#2b0a1f"
           border={false}
           torn={torn}
-          onTear={() => setTorn(true)}
+          onTear={() => {
+            setTorn(true)
+            onTear?.()
+          }}
           ariaLabel="پاره کردن ته بلیت"
           stub={
             <div dir="rtl" className="flex h-full flex-col items-center justify-center gap-2 text-center leading-6 font-semibold text-white">

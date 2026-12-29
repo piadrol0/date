@@ -6,14 +6,17 @@ import { AnimatePresence, MotionConfig } from "motion/react"
 
 import { Button } from "@/components/ui/button"
 import { GradientBlob } from "@/components/GradientBlob"
-import SignalOrb from "@/components/react-bits/SignalOrb"
+import { Companion } from "@/components/companion/companion"
+import { Orb } from "@/components/companion/orb"
+import type { CompanionState } from "@/lib/companion/state"
 import { cn } from "@/lib/utils"
 import { InvitationStep } from "./invitation-step"
 import { CalendarStep } from "./calendar-step"
 import { TimeStep } from "./time-step"
 import { ActivityStep } from "./activity-step"
 import { AnythingElseStep } from "./anything-else-step"
-import { ConfirmationStep } from "./confirmation-step"
+import { ConfirmationStep, type SendStatus } from "./confirmation-step"
+import { getGuestName } from "./plan"
 import { useGuest } from "./use-guest"
 import { StepFrame } from "./step-frame"
 import { StepTracker } from "./step-tracker"
@@ -43,8 +46,15 @@ const steps: Step[] = [
   "confirmation",
 ]
 
-export function DateRequestFlow() {
-  const { name: guestName } = useGuest()
+/** What the guest did along the way. Only the companion hears about it. */
+type Traces = Pick<CompanionState, "surprise" | "dodges" | "changed" | "torn">
+
+/** yyyy-mm-dd, as the guest sees the date. */
+const toDayString = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-")
+
+export function DateRequestFlow({ hasCompanion = false }: { hasCompanion?: boolean }) {
+  const { id: guestId, name: guestName } = useGuest()
 
   // The name sent with the confirmation email.
   const personName = guestName ?? "Unknown"
@@ -61,11 +71,25 @@ export function DateRequestFlow() {
   const update = (changes: Partial<DateDetails>) =>
     setDateDetails((prev) => ({ ...prev, ...changes }))
 
+  const [traces, setTraces] = useState<Traces>({ surprise: false, dodges: 0, changed: [], torn: false })
+  const [sending, setSending] = useState<SendStatus | null>(null)
+
+  const trace = (changes: Partial<Traces>) => setTraces((prev) => ({ ...prev, ...changes }))
+
+  /** Remembers which answer was replaced by a different one. */
+  const traceChange = (key: Traces["changed"][number], before: string | null, after: string) => {
+    if (before === null || before === after || traces.changed.includes(key)) return
+    trace({ changed: [...traces.changed, key] })
+  }
+
   const stepIndex = steps.indexOf(currentStep)
   const isDone = currentStep === "confirmation"
   // The invitation can't be reopened: opening it sends an email.
   const canGoBack = stepIndex > 1 && !isDone
   const goBack = () => setCurrentStep(steps[stepIndex - 1])
+
+  // It keeps to the guests on the list, and stays out of the way of the first question.
+  const companionGuest = hasCompanion && currentStep !== "invitation" && getGuestName(guestId) ? guestId : null
 
   return (
     <MotionConfig reducedMotion="user">
@@ -96,34 +120,44 @@ export function DateRequestFlow() {
               </div>
             )}
 
-            <div
-              aria-hidden
-              className={cn("mx-auto mb-3", currentStep === "invitation" ? "w-36" : "w-20")}
-            >
-              <SignalOrb
-                state="listening"
-                shape="heart"
-                size={144}
-                color="#ff4f98"
-                highlight="#ffd9ea"
-                intensity={1.8}
-                speed={0.7}
-                sensitivity={0.3}
-                followPointer={false}
-                className="w-full! motion-safe:animate-float"
+            {companionGuest ? (
+              // The note is private, so it isn't among these.
+              <Companion
+                guest={companionGuest}
+                state={{
+                  ...traces,
+                  step: currentStep,
+                  date: dateDetails.date && toDayString(dateDetails.date),
+                  time: dateDetails.time as CompanionState["time"],
+                  activity: dateDetails.activity as CompanionState["activity"],
+                  sending,
+                }}
               />
-            </div>
+            ) : (
+              <div
+                aria-hidden
+                className={cn("mx-auto mb-3", currentStep === "invitation" ? "w-36" : "w-20")}
+              >
+                <Orb size={144} className="w-full! motion-safe:animate-float" />
+              </div>
+            )}
 
           <AnimatePresence mode="wait" initial={false}>
             <StepFrame key={currentStep}>
               {currentStep === "invitation" && (
-                <InvitationStep onAccept={() => setCurrentStep("calendar")} />
+                <InvitationStep
+                  onAccept={(dodges) => {
+                    trace({ dodges })
+                    setCurrentStep("calendar")
+                  }}
+                />
               )}
 
               {currentStep === "calendar" && (
                 <CalendarStep
                   date={dateDetails.date}
                   onSelect={(date) => {
+                    traceChange("date", dateDetails.date && toDayString(dateDetails.date), toDayString(date))
                     update({ date })
                     setCurrentStep("time")
                   }}
@@ -135,6 +169,7 @@ export function DateRequestFlow() {
                   date={dateDetails.date}
                   time={dateDetails.time}
                   onSelect={(time) => {
+                    traceChange("time", dateDetails.time, time)
                     update({ time })
                     setCurrentStep("activity")
                   }}
@@ -145,7 +180,9 @@ export function DateRequestFlow() {
               {currentStep === "activity" && (
                 <ActivityStep
                   activity={dateDetails.activity}
-                  onSelect={(activity) => {
+                  onSelect={(activity, isSurprise) => {
+                    traceChange("activity", dateDetails.activity, activity)
+                    trace({ surprise: isSurprise })
                     update({ activity })
                     setCurrentStep("anythingElse")
                   }}
@@ -165,6 +202,8 @@ export function DateRequestFlow() {
                 <ConfirmationStep
                   userName={personName}
                   details={dateDetails}
+                  onStatusChange={setSending}
+                  onTear={() => trace({ torn: true })}
                 />
               )}
             </StepFrame>

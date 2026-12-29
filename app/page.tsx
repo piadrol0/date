@@ -5,7 +5,8 @@ import { StatusScreen } from "@/components/StatusScreen"
 export default function Page() {
   return (
     <Suspense fallback={<StatusScreen loading />}>
-      <DateRequestFlow />
+      {/* Read when the site is built, so a new key needs a new deployment. */}
+      <DateRequestFlow hasCompanion={!!process.env.ANTHROPIC_API_KEY} />
     </Suspense>
   )
 }

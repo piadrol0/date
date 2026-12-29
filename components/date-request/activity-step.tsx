@@ -7,7 +7,8 @@ import { Question } from "./question"
 
 interface ActivityStepProps {
   activity: string | null
-  onSelect: (activity: string) => void
+  /** `isSurprise` when the guest left the choice to us. */
+  onSelect: (activity: string, isSurprise: boolean) => void
 }
 
 const surprisePool = ["cafe", "restaurant", "park", "movie", "bowling", "museum"]
@@ -24,7 +25,8 @@ export function ActivityStep({ activity, onSelect }: ActivityStepProps) {
               onSelect(
                 value === SURPRISE
                   ? surprisePool[Math.floor(Math.random() * surprisePool.length)]
-                  : value
+                  : value,
+                value === SURPRISE
               )
             }
             className={cn(

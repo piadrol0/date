@@ -57,7 +57,7 @@ const reportOpened = async (id: string | null, personName: string) => {
   }
 }
 
-export function InvitationStep({ onAccept }: { onAccept: () => void }) {
+export function InvitationStep({ onAccept }: { onAccept: (dodges: number) => void }) {
   const [noButtonPosition, setNoButtonPosition] = useState({ x: 0, y: 0 })
   const [dodges, setDodges] = useState(0)
   const noButtonRef = useRef<HTMLButtonElement>(null)
@@ -170,7 +170,7 @@ export function InvitationStep({ onAccept }: { onAccept: () => void }) {
           className="transition-transform duration-300"
           style={{ transform: `scale(${1 + dodges * 0.02})` }}
         >
-          <Button size="lg" className="w-full text-lg font-bold" onClick={onAccept}>
+          <Button size="lg" className="w-full text-lg font-bold" onClick={() => onAccept(dodges)}>
             YES
           </Button>
         </div>
